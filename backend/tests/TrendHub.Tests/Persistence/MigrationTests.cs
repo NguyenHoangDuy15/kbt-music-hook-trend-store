@@ -1,52 +1,35 @@
 using Microsoft.EntityFrameworkCore;
 using Pgvector;
 using Pgvector.EntityFrameworkCore;
-using Testcontainers.PostgreSql;
 using TrendHub.Domain;
 using TrendHub.Domain.Analytics;
 using TrendHub.Domain.Core;
 using TrendHub.Domain.Raw;
-using TrendHub.Infrastructure;
-using TrendHub.Infrastructure.Persistence;
+using TrendHub.Tests.Support;
 
 namespace TrendHub.Tests.Persistence;
 
 /// <summary>
-/// Test tích hợp: bật 1 Postgres SẠCH (cùng image với docker-compose), áp toàn bộ migration,
-/// rồi ghi/đọc thử. Chứng minh: "DB mới tinh nào cũng dựng được schema chỉ từ migration"
-/// — đúng điều cần khi chuyển sang server DB.
+/// Test tích hợp: Postgres SẠCH (cùng image với docker-compose) → áp toàn bộ migration (trong PostgresFixture)
+/// → ghi/đọc thử. Chứng minh: "DB mới tinh nào cũng dựng được schema chỉ từ migration".
 /// </summary>
-public sealed class MigrationTests : IAsyncLifetime
+[Collection("db")]
+public sealed class MigrationTests(PostgresFixture pg) : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder()
-        .WithImage("pgvector/pgvector:pg17")
-        .Build();
-
-    public Task InitializeAsync() => _pg.StartAsync();
-    public Task DisposeAsync() => _pg.DisposeAsync().AsTask();
-
-    private TrendHubDbContext NewContext()
-    {
-        var options = new DbContextOptionsBuilder<TrendHubDbContext>();
-        DependencyInjection.ConfigureDbContext(options, DependencyInjection.BuildDataSource(_pg.GetConnectionString()));
-        return new TrendHubDbContext(options.Options);
-    }
+    public Task InitializeAsync() => pg.ResetAsync();
+    public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
     public async Task Migrations_apply_on_empty_database_and_roundtrip_works()
     {
-        await using (var db = NewContext())
-        {
-            await db.Database.MigrateAsync();
+        await using (var db = pg.NewContext())
             Assert.Empty(await db.Database.GetPendingMigrationsAsync());
-        }
 
         var now = DateTimeOffset.UtcNow;
-        await using (var db = NewContext())
+        await using (var db = pg.NewContext())
         {
-            var run = new IngestRun { Source = "apify", Actor = "test", Trigger = IngestTrigger.Manual,
-                StartedAt = now, Status = IngestStatus.Succeeded, CostUsd = 0.000180m };
-            db.IngestRuns.Add(run);
+            db.IngestRuns.Add(new IngestRun { Source = "apify", Actor = "test", Trigger = IngestTrigger.Manual,
+                StartedAt = now, Status = IngestStatus.Succeeded, CostUsd = 0.000180m });
             db.Sounds.Add(new Sound { MusicId = "m1", Title = "Espresso", FirstSeen = now, LastSeen = now });
             db.Videos.Add(new Video
             {
@@ -63,7 +46,7 @@ public sealed class MigrationTests : IAsyncLifetime
             await db.SaveChangesAsync();
         }
 
-        await using (var db = NewContext())
+        await using (var db = pg.NewContext())
         {
             var v = await db.Videos.Include(x => x.Hashtags).Include(x => x.Snapshots).SingleAsync(x => x.VideoId == "v1");
             Assert.Equal("skincare", v.Hashtags.Single().Tag);

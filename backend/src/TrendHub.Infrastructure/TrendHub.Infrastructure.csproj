@@ -11,5 +11,13 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <!-- Đọc user-secrets/biến môi trường khi chạy `dotnet ef` -->
     <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
+    <PackageReference Include="Hangfire.Core" />
+    <PackageReference Include="Hangfire.NetCore" />
+    <PackageReference Include="Hangfire.PostgreSql" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Cho phép project test gọi class internal (mapper, policy) -->
+    <InternalsVisibleTo Include="TrendHub.Tests" />
   </ItemGroup>
 </Project>

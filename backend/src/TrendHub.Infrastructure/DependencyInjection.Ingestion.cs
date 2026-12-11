@@ -1,0 +1,70 @@
+using Hangfire;
+using Hangfire.PostgreSql;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http.Resilience;
+using TrendHub.Application.Budget;
+using TrendHub.Application.Ingestion;
+using TrendHub.Infrastructure.Apify;
+using TrendHub.Infrastructure.Apify.Sounds;
+using TrendHub.Infrastructure.Budget;
+using TrendHub.Infrastructure.Ingestion;
+using TrendHub.Infrastructure.Jobs;
+
+namespace TrendHub.Infrastructure;
+
+public static class DependencyInjectionIngestion
+{
+    /// <summary>Apify client, nguồn dữ liệu, BudgetGuard, dịch vụ nạp và các job.</summary>
+    public static IServiceCollection AddTrendHubIngestion(this IServiceCollection services, IConfiguration config)
+    {
+        services.AddSingleton(TimeProvider.System);   // "đồng hồ" tiêm vào được → test giả lập thời gian
+        services.Configure<ApifyOptions>(config.GetSection(ApifyOptions.Section));
+        services.Configure<ApifyBudgetOptions>(config.GetSection("Budget:Apify"));
+
+        services.AddHttpClient<ApifyClient>((sp, http) =>
+            {
+                var o = config.GetSection(ApifyOptions.Section).Get<ApifyOptions>() ?? new ApifyOptions();
+                http.BaseAddress = new Uri(o.BaseUrl);
+            })
+            .AddStandardResilienceHandler(r =>
+            {
+                // Long-poll waitForFinish=60s → mỗi lần gọi cần > 60s (mặc định chỉ 10s)
+                r.AttemptTimeout.Timeout = TimeSpan.FromSeconds(90);
+                r.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(5);
+                r.CircuitBreaker.SamplingDuration = TimeSpan.FromMinutes(3);   // phải ≥ 2 × AttemptTimeout
+                // KHÔNG retry POST/PUT/DELETE: POST "bắt đầu run" mà retry = chạy actor 2 lần = trả tiền 2 lần
+                r.Retry.DisableForUnsafeHttpMethods();
+            });
+
+        services.AddScoped<ISoundChartSource, KhadinakbarSoundSource>();
+        services.AddScoped<IBudgetGuard, BudgetGuard>();
+        services.AddScoped<SoundChartIngestionService>();
+        services.AddScoped<SoundChartJob>();
+        services.AddScoped<WeeklyPipelineJob>();
+        return services;
+    }
+
+    /// <summary>
+    /// Hangfire lưu hàng đợi/lịch/lịch sử job trong chính Postgres (schema "hangfire").
+    /// Dùng connection Migrator (trendhub_owner) vì Hangfire tự tạo bảng của nó lúc khởi động.
+    /// Api gọi hàm này để có client (enqueue) + dashboard; Worker gọi thêm AddHangfireServer để CHẠY job.
+    /// </summary>
+    public static IServiceCollection AddTrendHubHangfire(this IServiceCollection services, IConfiguration config)
+    {
+        var cs = config.GetConnectionString(DependencyInjection.MigratorConnectionName)
+                 ?? throw new InvalidOperationException("Thiếu ConnectionStrings:Migrator (Hangfire cần). Chạy scripts/dev-secrets.sh");
+
+        services.AddHangfire(h => h
+            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings()
+            .UsePostgreSqlStorage(o => o.UseNpgsqlConnection(cs), new PostgreSqlStorageOptions
+            {
+                SchemaName = "hangfire",
+                PrepareSchemaIfNecessary = true,
+                QueuePollInterval = TimeSpan.FromSeconds(5),   // job mới được nhặt trong ≤ 5s
+            }));
+        return services;
+    }
+}

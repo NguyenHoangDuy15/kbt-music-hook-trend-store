@@ -1,0 +1,35 @@
+[
+  {
+    "clipId": "7400000000000000001",
+    "title": "Synthetic Song A",
+    "author": "Test Artist",
+    "userCount": 125000,
+    "durationSeconds": 60,
+    "coverUrl": "https://example.invalid/cover-a.jpg?x-expires=1",
+    "isCommerceMusic": true,
+    "hasCommerceRight": true,
+    "isOriginal": false,
+    "chart": "top50",
+    "chartRank": 1,
+    "chartPrevRank": 3,
+    "chartRankChange": 2,
+    "chartIsNew": false,
+    "chartUsageGain": 5400
+  },
+  {
+    "clipId": "7400000000000000002",
+    "title": "original sound - creator",
+    "author": "creator",
+    "userCount": "8800",
+    "chart": "Viral 50",
+    "chartRank": "7",
+    "chartIsNew": true,
+    "isOriginal": true,
+    "isCommerceMusic": false
+  },
+  {
+    "title": "Item hỏng: thiếu clipId → phải bị đếm là unmapped",
+    "chart": "top50",
+    "chartRank": 9
+  }
+]

@@ -520,3 +520,8 @@ Những bước cần người dùng tự làm (Claude hướng dẫn, không t�
 | 2 | `TrendHub.sln` → `TrendHub.slnx` | Định dạng solution mặc định của .NET 10 |
 | 2 | Chưa chia partition `video_snapshot`/`sound_chart_entry` | ~150k dòng/năm, index thường đủ; partition khi lên hàng chục triệu dòng |
 | 2 | Ghim EF Core 10.0.16 + transitive pinning | Tránh lệch phiên bản gián tiếp (lỗi CS1705) |
+| 3 | Job Hangfire đặt ở `Infrastructure/Jobs` (không ở Worker) | Api cần enqueue job theo kiểu (nút bấm), Worker chạy — cả 2 cùng tham chiếu Infrastructure |
+| 3 | Đường dẫn Apify `/v2/actors/{user~actor}/runs` + `maxTotalChargeUsd` | Theo tài liệu API v2; trần chi phí phía Apify là lớp bảo vệ thứ 2 |
+| 3 | Bỏ `ReserveForWeeklyUsd` | Trần riêng của nút bấm ($0.5 + $0.25) đã ngầm giữ phần cho job tuần |
+| 3 | Ghim Newtonsoft.Json 13.0.4 | Hangfire kéo 11.0.1 có lỗ hổng High (GHSA-5crp-9r3c-p9vr) |
+

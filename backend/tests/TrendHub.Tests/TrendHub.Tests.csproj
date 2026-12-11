@@ -14,6 +14,13 @@
     <ProjectReference Include="..\..\src\TrendHub.Infrastructure\TrendHub.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- File mẫu JSON được chép vào thư mục build để test đọc -->
+    <None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TrendHub.Application\TrendHub.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>
