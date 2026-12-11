@@ -1,0 +1,7 @@
+<!-- Domain: entity thuần C#. KHÔNG phụ thuộc EF/Postgres/HTTP.
+     Ngoại lệ duy nhất: Pgvector (chỉ là kiểu dữ liệu Vector, không kéo theo DB driver). -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Pgvector" />
+  </ItemGroup>
+</Project>

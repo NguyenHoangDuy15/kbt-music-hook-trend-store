@@ -1,0 +1,16 @@
+<!--
+  Directory.Build.props: MSBuild tự nạp file này cho MỌI project trong thư mục backend/.
+  → Cấu hình chung viết 1 lần, không lặp lại trong từng .csproj.
+-->
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>       <!-- .NET 10 LTS, hỗ trợ đến 11/2028 -->
+    <Nullable>enable</Nullable>                       <!-- trình biên dịch cảnh báo khi có thể null -->
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- Api, Worker và lệnh `dotnet ef` dùng CHUNG một kho user-secrets (~/.microsoft/usersecrets/trendhub-local/)
+         → nhập connection string / token 1 lần là cả 3 cùng đọc được. -->
+    <UserSecretsId>trendhub-local</UserSecretsId>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TrendHub.Api/TrendHub.Api.csproj" />
+    <Project Path="src/TrendHub.Application/TrendHub.Application.csproj" />
+    <Project Path="src/TrendHub.Domain/TrendHub.Domain.csproj" />
+    <Project Path="src/TrendHub.Infrastructure/TrendHub.Infrastructure.csproj" />
+    <Project Path="src/TrendHub.Worker/TrendHub.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TrendHub.Tests/TrendHub.Tests.csproj" />
+  </Folder>
+</Solution>

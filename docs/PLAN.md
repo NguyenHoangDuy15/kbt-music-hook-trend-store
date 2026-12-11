@@ -510,3 +510,13 @@ Những bước cần người dùng tự làm (Claude hướng dẫn, không t�
 - Output của nextgensda có link tải MP4 không, và link sống được bao lâu.
 - Đường dẫn REST là `/v2/acts/` hay `/v2/actors/` (thử cả hai).
 - API lấy word timestamp của Whisper.net.
+
+---
+
+## Nhật ký thay đổi khi triển khai
+| Bước | Thay đổi so với plan | Lý do |
+|---|---|---|
+| 1 | MinIO → **RustFS 1.0.7** | MinIO ngừng phát hành image Docker (`docker pull minio/minio` lỗi). RustFS: Apache-2.0, API S3 |
+| 2 | `TrendHub.sln` → `TrendHub.slnx` | Định dạng solution mặc định của .NET 10 |
+| 2 | Chưa chia partition `video_snapshot`/`sound_chart_entry` | ~150k dòng/năm, index thường đủ; partition khi lên hàng chục triệu dòng |
+| 2 | Ghim EF Core 10.0.16 + transitive pinning | Tránh lệch phiên bản gián tiếp (lỗi CS1705) |

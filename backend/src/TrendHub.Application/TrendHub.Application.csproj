@@ -1,0 +1,7 @@
+<!-- Application: interface (ISoundSource, IVideoSource, IBudgetGuard...) + use case.
+     Chỉ biết Domain, không biết Apify hay Postgres cụ thể. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\TrendHub.Domain\TrendHub.Domain.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,15 @@
+<!-- Infrastructure: phần "chạm vào thế giới bên ngoài" — Postgres (EF Core), Apify, S3, Claude. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\TrendHub.Application\TrendHub.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="EFCore.NamingConventions" />
+    <PackageReference Include="Pgvector.EntityFrameworkCore" />
+    <!-- Design: chỉ cần lúc chạy `dotnet ef` (tạo migration), không đi vào bản build chạy thật -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <!-- Đọc user-secrets/biến môi trường khi chạy `dotnet ef` -->
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+</Project>

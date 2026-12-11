@@ -30,4 +30,18 @@ Kho dữ liệu trend TikTok **US**, cập nhật hằng tuần:
 ```bash
 cp .env.example .env          # điền mật khẩu
 docker compose up -d          # Postgres + RustFS (S3) + Metabase
+./scripts/dev-secrets.sh      # nạp connection string vào user-secrets (ngoài repo)
+
+cd backend
+dotnet tool restore
+dotnet ef migrations bundle --project src/TrendHub.Infrastructure --startup-project src/TrendHub.Infrastructure -o ./efbundle --force
+./efbundle --connection "$(dotnet user-secrets list --id trendhub-local | sed -n 's/^ConnectionStrings:Migrator = //p')"
+dotnet run --project src/TrendHub.Api      # http://localhost:5080/scalar
 ```
+
+| Địa chỉ | Là gì |
+|---|---|
+| http://localhost:5080/scalar | Tài liệu + thử API |
+| http://localhost:5080/api/catalog | "Kho có gì" (bảng, số dòng, cột) |
+| http://localhost:9001/rustfs/console/ | Xem file trong S3 local |
+| http://localhost:3000 | Metabase |
