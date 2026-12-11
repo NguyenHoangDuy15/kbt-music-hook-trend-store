@@ -1,0 +1,50 @@
+# ---- Bí mật / cấu hình cá nhân (KHÔNG BAO GIỜ commit) ----
+.env
+.env.*
+!.env.example
+**/appsettings.*.local.json
+*.pem
+*.key
+
+# ---- Dữ liệu chạy local (volume Docker, file media) ----
+pgdata/
+minio-data/
+metabase-data/
+data/
+*.mp4
+*.mp3
+*.wav
+*.m4a
+
+# ---- .NET ----
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+efbundle
+efbundle.exe
+
+# ---- Node / frontend ----
+node_modules/
+dist/
+.vite/
+coverage/
+playwright-report/
+test-results/
+
+# ---- Python (analysis/) ----
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# ---- Model Whisper tải về (nặng) ----
+models/*.bin
+
+# ---- Hệ điều hành / IDE ----
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
