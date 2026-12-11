@@ -268,4 +268,30 @@ public sealed class VideoIngestionTests(PostgresFixture pg) : IAsyncLifetime
         Assert.Equal("OLD-RUN", run.ApifyRunId);
         Assert.Equal(1, await check.Videos.CountAsync());
     }
+
+    [Fact]
+    public async Task Video_music_is_saved_to_sound_without_overwriting_chart_data()
+    {
+        await using (var db = pg.NewContext())
+        {
+            // Bài đã có từ chart (dữ liệu tốt hơn) → giữ tên; bài mới chỉ có trong video → tạo mới
+            db.Sounds.Add(new Sound { MusicId = "m-chart", Title = "Official Title", IsCommerceMusic = true });
+            await db.SaveChangesAsync();
+        }
+        var rows = new[]
+        {
+            Video("v1", 100) with { MusicId = "m-chart", MusicTitle = "original sound - x" },
+            Video("v2", 100) with { MusicId = "m-new", MusicTitle = "New Song", MusicAuthor = "Artist", MusicDurationS = 30, MusicOriginal = false },
+        };
+        await using (var db = pg.NewContext())
+            await Service(db, new FakeSource(_ => Result(rows)), new FakeBudget(BudgetDecision.Ok()))
+                .RunAsync(IngestTrigger.Weekly, Plan(), "t", CancellationToken.None);
+
+        await using var check = pg.NewContext();
+        var sounds = await check.Sounds.ToDictionaryAsync(s => s.MusicId);
+        Assert.Equal("Official Title", sounds["m-chart"].Title);
+        Assert.True(sounds["m-chart"].IsCommerceMusic);
+        Assert.Equal(("New Song", "Artist", 30, false),
+            (sounds["m-new"].Title, sounds["m-new"].AuthorName, sounds["m-new"].DurationS, sounds["m-new"].IsOriginal));
+    }
 }

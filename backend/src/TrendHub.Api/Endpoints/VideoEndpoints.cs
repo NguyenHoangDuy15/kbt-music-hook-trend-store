@@ -1,0 +1,107 @@
+using Microsoft.EntityFrameworkCore;
+using TrendHub.Application.Ingestion;
+using TrendHub.Infrastructure.Persistence;
+
+namespace TrendHub.Api.Endpoints;
+
+/// <summary>Tra cứu video đã chấm điểm. Mọi số liệu lấy từ analytics.video_score_weekly của 1 tuần.</summary>
+public static class VideoEndpoints
+{
+    public record VideoItem(
+        string VideoId, string Url, string? Caption, DateTimeOffset? CreatedAt, int? DurationS,
+        string? AuthorHandle, string? MusicId, string? MusicTitle,
+        long Plays, long Likes, long Comments, long Shares, long Saves,
+        double Velocity, double Engagement, double Score, int? Rank,
+        bool IsAd, bool IsBranded, bool IsPhoto, string? CoverUrl, string[] Hashtags);
+    public record VideoPage(DateOnly? Week, int Total, int Page, int PageSize, VideoItem[] Items);
+    public record SnapshotDto(DateTimeOffset ObservedAt, long? Plays, long? Likes, long? Comments, long? Shares, long? Saves);
+    public record SourceDto(DateTimeOffset ObservedAt, string? Channel, string? Seed, long RunId);
+    public record ScoreDto(DateOnly Week, double Score, int? Rank, double Velocity, double Engagement);
+    public record VideoDetail(VideoItem Video, SnapshotDto[] Snapshots, SourceDto[] FoundBy, ScoreDto[] Scores);
+
+    public static void MapVideoEndpoints(this IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/videos").WithTags("Videos");
+
+        // Ví dụ: /api/videos?hashtag=lunchinmycity&minScore=1&sort=score&page=1&pageSize=20
+        g.MapGet("/", async (TrendHubDbContext db, DateOnly? week, string? hashtag, string? musicId, double? minScore,
+            bool? includeAds, bool? includePhotos, string? sort, int? page, int? pageSize, CancellationToken ct) =>
+        {
+            var w = await ApiWeek.ResolveAsync(db, week, ct);
+            var p = Math.Max(1, page ?? 1);
+            var size = Math.Clamp(pageSize ?? 20, 1, 100);
+            if (w is null) return new VideoPage(null, 0, p, size, []);
+
+            var q = from s in db.VideoScores
+                    join v in db.Videos on s.VideoId equals v.VideoId
+                    where s.Week == w
+                    select new { s, v };
+            // Mặc định ẩn quảng cáo + nội dung thương hiệu (người làm video muốn xem trend TỰ NHIÊN)
+            if (includeAds != true) q = q.Where(x => x.s.Eligible);
+            if (includePhotos == false) q = q.Where(x => !x.v.IsPhoto);
+            if (!string.IsNullOrWhiteSpace(hashtag))
+            {
+                var tag = BrandedContent.NormalizeTag(hashtag);
+                q = q.Where(x => db.VideoHashtags.Any(h => h.VideoId == x.v.VideoId && h.Tag == tag));
+            }
+            if (!string.IsNullOrWhiteSpace(musicId)) q = q.Where(x => x.v.MusicId == musicId);
+            if (minScore is { } ms) q = q.Where(x => x.s.Score >= ms);
+
+            q = sort switch
+            {
+                "plays" => q.OrderByDescending(x => x.s.Plays),
+                "velocity" => q.OrderByDescending(x => x.s.Velocity),
+                "engagement" => q.OrderByDescending(x => x.s.Engagement),
+                "recent" => q.OrderByDescending(x => x.v.CreatedAtTiktok),
+                _ => q.OrderByDescending(x => x.s.Score),
+            };
+
+            var total = await q.CountAsync(ct);
+            var rows = await q.Skip((p - 1) * size).Take(size)
+                .Select(x => new
+                {
+                    x.s, x.v,
+                    Handle = db.Authors.Where(a => a.Id == x.v.AuthorId).Select(a => a.UniqueId).FirstOrDefault(),
+                    Music = db.Sounds.Where(m => m.MusicId == x.v.MusicId).Select(m => m.Title).FirstOrDefault(),
+                    Tags = db.VideoHashtags.Where(h => h.VideoId == x.v.VideoId).Select(h => h.Tag).ToArray(),
+                })
+                .ToListAsync(ct);
+
+            return new VideoPage(w, total, p, size, rows.Select(r => ToItem(r.s, r.v, r.Handle, r.Music, r.Tags)).ToArray());
+        })
+        .WithSummary("Video đã chấm điểm của 1 tuần (mặc định tuần mới nhất), lọc theo hashtag / nhạc / điểm");
+
+        g.MapGet("/{id}", async (string id, TrendHubDbContext db, CancellationToken ct) =>
+        {
+            var v = await db.Videos.FirstOrDefaultAsync(x => x.VideoId == id, ct);
+            if (v is null) return Results.NotFound();
+            var latest = await db.VideoScores.Where(s => s.VideoId == id).OrderByDescending(s => s.Week).FirstOrDefaultAsync(ct);
+            var handle = await db.Authors.Where(a => a.Id == v.AuthorId).Select(a => a.UniqueId).FirstOrDefaultAsync(ct);
+            var music = await db.Sounds.Where(m => m.MusicId == v.MusicId).Select(m => m.Title).FirstOrDefaultAsync(ct);
+            var tags = await db.VideoHashtags.Where(h => h.VideoId == id).Select(h => h.Tag).ToArrayAsync(ct);
+
+            var snaps = await db.VideoSnapshots.Where(s => s.VideoId == id).OrderBy(s => s.ObservedAt)
+                .Select(s => new SnapshotDto(s.ObservedAt, s.Plays, s.Likes, s.Comments, s.Shares, s.Saves)).ToArrayAsync(ct);
+            // "Tìm thấy nhờ đâu": kênh + seed (provenance)
+            var found = await (from vs in db.VideoSources
+                               where vs.VideoId == id
+                               join sd in db.Seeds on vs.SeedId equals sd.Id into sj
+                               from sd in sj.DefaultIfEmpty()
+                               orderby vs.ObservedAt
+                               select new SourceDto(vs.ObservedAt, vs.Channel.ToString(), sd == null ? null : sd.Value, vs.RunId))
+                              .ToArrayAsync(ct);
+            var scores = await db.VideoScores.Where(s => s.VideoId == id).OrderBy(s => s.Week)
+                .Select(s => new ScoreDto(s.Week, s.Score, s.Rank, s.Velocity, s.Engagement)).ToArrayAsync(ct);
+
+            return Results.Ok(new VideoDetail(ToItem(latest, v, handle, music, tags), snaps, found, scores));
+        })
+        .WithSummary("Chi tiết 1 video: số liệu theo thời gian, tìm thấy nhờ seed/kênh nào, điểm từng tuần");
+    }
+
+    private static VideoItem ToItem(TrendHub.Domain.Analytics.VideoScoreWeekly? s, TrendHub.Domain.Core.Video v,
+        string? handle, string? musicTitle, string[] tags) => new(
+        v.VideoId, v.Url, v.Caption, v.CreatedAtTiktok, v.DurationS, handle, v.MusicId, musicTitle,
+        s?.Plays ?? 0, s?.Likes ?? 0, s?.Comments ?? 0, s?.Shares ?? 0, s?.Saves ?? 0,
+        Math.Round(s?.Velocity ?? 0, 2), Math.Round(s?.Engagement ?? 0, 4), Math.Round(s?.Score ?? 0, 3), s?.Rank,
+        v.IsAd, v.IsBranded, v.IsPhoto, v.CoverUrl, tags);
+}

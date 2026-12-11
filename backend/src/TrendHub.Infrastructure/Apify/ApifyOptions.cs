@@ -67,9 +67,11 @@ public sealed class VideoActorOptions
     /// <summary>Số truy vấn phụ mỗi từ khóa (theo hashtag hay đi kèm) → giúp đạt đủ ItemsPerSearch.</summary>
     public int SearchVariants { get; set; } = 1;
 
-    public int KeywordSeeds { get; set; } = 20;
+    /// <summary>Số seed từ khóa/hashtag mỗi tuần. 30 từ 11/12/2026 (20 seed chỉ ra 285 video, ~14/seed).</summary>
+    public int KeywordSeeds { get; set; } = 30;
     public int ItemsPerSearch { get; set; } = 80;
-    public int FeedItems { get; set; } = 600;
+    /// <summary>Feed For You US. TẮT (0) từ 11/12/2026: xin 600 chỉ ra 8 video.</summary>
+    public int FeedItems { get; set; } = 0;
     public int HotSounds { get; set; } = 10;
     public int ItemsPerSound { get; set; } = 90;
     /// <summary>Hashtag theo mùa/sự kiện (vd "christmas"). Mặc định TRỐNG — xem ghi chú class.</summary>

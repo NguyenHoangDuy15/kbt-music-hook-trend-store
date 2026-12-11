@@ -15,6 +15,7 @@ namespace TrendHub.Application.Ingestion;
 /// <param name="IsPhoto">Bài ảnh (slideshow), không phải video.</param>
 /// <param name="IsBranded">Hợp tác thương hiệu theo heuristic BrandedContent (#ad, #xyzpartner...).</param>
 /// <param name="Channel">Kênh tìm ra video: Search / Hashtag / Sound / Feed.</param>
+/// <param name="MusicOriginal">true = "original sound" do creator tự thu, không phải bài hát phát hành.</param>
 public sealed record VideoRow(
     string VideoId,
     string Url,
@@ -39,7 +40,12 @@ public sealed record VideoRow(
     string? CoverUrl,
     VideoChannel Channel,
     /// <summary>Giá trị seed đã tìm ra video: từ khóa, hashtag, hoặc music_id (kênh sound). Null với feed.</summary>
-    string? SeedValue);
+    string? SeedValue,
+    // 3 trường nhạc dưới đây thêm ở Bước 5 (có giá trị mặc định để code cũ không phải sửa):
+    // job video ghi luôn bài nhạc vào core.sound → danh sách 150 bài hot có tên bài cả với bài KHÔNG ở chart.
+    string? MusicAuthor = null,
+    int? MusicDurationS = null,
+    bool? MusicOriginal = null);
 
 /// <summary>
 /// Yêu cầu lấy video cho MỘT run actor. Giới hạn theo từng kênh để tổng không vượt <see cref="MaxItems"/>.

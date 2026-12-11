@@ -540,4 +540,12 @@ Những bước cần người dùng tự làm (Claude hướng dẫn, không t�
 | 4 | Video: `StartAsync` lưu `apify_run_id` trước khi chờ; chờ tối đa 90 phút; `POST /api/ingest/videos/import` nhập lại run | Lần chạy thật: Worker treo khi chờ, run Apify vẫn xong và tính tiền |
 | 4 | Job video gặp `ingest_run` "Running" có `apify_run_id` → nối lại, không mở run mới | Hangfire tự chạy lại job dở khi Worker khởi động lại (`AutomaticRetry(0)` không chặn) → đã tốn 1 run $0.14 ngoài kế hoạch |
 | 4 | Số thật tuần đầu: 844 dòng/run, giữ 359 (từ khóa 285 · nhạc 71/551 · feed 3/8), $0.15/run | Ước tính $0.57 dựa trên số xin tối đa; feed và nhạc cần chỉnh ở Bước 5 |
+| 5 | `FeedItems` = 0 (tắt feed For You), `KeywordSeeds` = 30 | Số thật Bước 4: feed 600 → 8 video; mỗi hashtag chỉ ~14 video |
+| 5 | Bảng thường `analytics.video_score_weekly` thay cho `mv_video_score_weekly`; bỏ `mv_sound_usage_weekly` / `mv_hashtag_weekly` (tính trực tiếp trong API) | Role app không REFRESH được materialized view của owner; bảng giữ lịch sử từng tuần, test được |
+| 5 | Điểm video = 0.6·z(ln(1+velocity)) + 0.4·z(engagement); velocity Δ chỉ khi snapshot cũ cách ≥ 12h; engagement chặn ở 1 | Công thức gốc làm engagement gần như vô tác dụng (khác thang đo); 2 lần chạy cách vài phút cho Δ vô nghĩa |
+| 5 | Nhạc hot chỉ đếm video `eligible` (không quảng cáo, không thương hiệu) | Lần chạy thật: nhạc của tài khoản TikTok Shop lọt top 150 |
+| 5 | Job video ghi luôn bài nhạc vào `core.sound`; migration lấy lại tên bài từ raw | Trước đó 338/346 bài video dùng không có tên |
+| 5 | Snowball: top 10% (≥ 30 video), hashtag ở ≥ 3 video, tối đa 10 seed, bỏ hashtag chung chung | Lần chạy thật: grinch, edit, christmas, gta6 |
+| 5 | Endpoint similar / hook / dictionary / heatmap / hooks map dời sang Bước 7–8 | Cần dữ liệu phân tích hook |
+| 5 | Thêm `POST /api/analytics/recompute`, `GET /api/runs` dùng cho vận hành | Tính lại điểm miễn phí khi đổi công thức |
 

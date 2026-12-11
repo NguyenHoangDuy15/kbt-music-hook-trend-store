@@ -176,6 +176,7 @@ public sealed class VideoIngestionService(
 
         // ---- 6. Chuẩn hóa ----
         await UpsertAuthorsAsync(unique, observedAt, ct);
+        await UpsertSoundsAsync(unique, observedAt, ct);
         var newVideos = await UpsertVideosAsync(unique, plan, run.Id, observedAt, ct);
 
         // ---- 7. Kết thúc ----
@@ -204,6 +205,34 @@ public sealed class VideoIngestionService(
         run.FinishedAt = clock.GetUtcNow();
         db.IngestRuns.Update(run);
         await db.SaveChangesAsync(CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Ghi bài nhạc mà video dùng vào core.sound (Bước 5). Trước đây chỉ job chart ghi sound → 338/346 bài
+    /// trong video không có tên. Dữ liệu chart (đầy đủ hơn: cờ thương mại, Spotify...) được ƯU TIÊN:
+    /// ở đây chỉ điền ô còn trống (??=), không ghi đè.
+    /// </summary>
+    private async Task UpsertSoundsAsync(List<VideoRow> rows, DateTimeOffset now, CancellationToken ct)
+    {
+        var byId = rows.Where(r => r.MusicId is not null).GroupBy(r => r.MusicId!).ToDictionary(g => g.Key, g => g.First());
+        foreach (var ids in byId.Keys.Chunk(Chunk))
+        {
+            var existing = await db.Sounds.Where(s => ids.Contains(s.MusicId)).ToDictionaryAsync(s => s.MusicId, ct);
+            foreach (var id in ids)
+            {
+                var r = byId[id];
+                if (!existing.TryGetValue(id, out var s))
+                {
+                    s = new Sound { MusicId = id, FirstSeen = now };
+                    db.Sounds.Add(s);
+                }
+                s.Title ??= r.MusicTitle;
+                s.AuthorName ??= r.MusicAuthor;
+                s.DurationS ??= r.MusicDurationS;
+                s.IsOriginal ??= r.MusicOriginal;
+                s.LastSeen = now;
+            }
+        }
     }
 
     private async Task UpsertAuthorsAsync(List<VideoRow> rows, DateTimeOffset now, CancellationToken ct)

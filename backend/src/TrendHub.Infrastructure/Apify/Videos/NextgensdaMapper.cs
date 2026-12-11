@@ -68,7 +68,10 @@ internal static class NextgensdaMapper
                 VideoChannel.Hashtag => Str(item, "hashtag") is { } h ? BrandedContent.NormalizeTag(h) : null,
                 VideoChannel.Sound => musicId,
                 _ => null,
-            });
+            },
+            MusicAuthor: Str(item, "musicAuthor", "music.authorName", "musicMeta.musicAuthor"),
+            MusicDurationS: Int(item, "musicDuration", "music.duration", "musicMeta.duration"),
+            MusicOriginal: Bool(item, "musicOriginal", "music.original", "musicMeta.musicOriginal"));
     }
 
     /// <summary>

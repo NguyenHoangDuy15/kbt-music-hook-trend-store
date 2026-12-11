@@ -5,6 +5,36 @@ namespace TrendHub.Domain.Analytics;
 // Schema: analytics — dữ liệu SUY RA từ core (điểm số, phân tích hook, từ điển).
 // Xóa sạch schema này rồi tính lại được từ core + raw.
 
+/// <summary>
+/// Điểm của 1 video trong 1 tuần (Bước 5). ScoreJob XÓA rồi TÍNH LẠI cả tuần mỗi lần chạy.
+/// Dùng bảng thường thay vì materialized view: role app (trendhub_app) không REFRESH được view
+/// do owner sở hữu, và bảng giữ được lịch sử từng tuần.
+/// </summary>
+public class VideoScoreWeekly
+{
+    public DateOnly Week { get; set; }                   // thứ 2 của tuần (giờ New York)
+    public required string VideoId { get; set; }
+    public DateTimeOffset ObservedAt { get; set; }       // snapshot mới nhất trong tuần dùng để tính
+    public long Plays { get; set; }
+    public long Likes { get; set; }
+    public long Comments { get; set; }
+    public long Shares { get; set; }
+    public long Saves { get; set; }
+    public double AgeHours { get; set; }                 // tuổi video lúc chụp snapshot (giờ)
+    /// <summary>View/giờ. Có snapshot cũ cách ≥ 12h → Δplays/Δgiờ (tốc độ HIỆN TẠI); không có → plays/tuổi.</summary>
+    public double Velocity { get; set; }
+    public bool VelocityFromDelta { get; set; }
+    /// <summary>(likes + 2·comments + 3·shares + 3·saves) / plays.</summary>
+    public double Engagement { get; set; }
+    /// <summary>0.6·z(ln(1+velocity)) + 0.4·z(engagement), z tính trong cùng tuần. 0 = trung bình tuần.</summary>
+    public double Score { get; set; }
+    /// <summary>Được xếp hạng không: KHÔNG phải quảng cáo, KHÔNG phải nội dung thương hiệu, plays &gt; 0.</summary>
+    public bool Eligible { get; set; }
+    /// <summary>Hạng trong tuần (1 = tốt nhất), chỉ video Eligible mới có.</summary>
+    public int? Rank { get; set; }
+    public DateTimeOffset ComputedAt { get; set; }
+}
+
 /// <summary>Danh sách 150 bài hot của một tuần — sản phẩm giao cho người làm video.</summary>
 public class WeeklyHotSound
 {
@@ -15,6 +45,9 @@ public class WeeklyHotSound
     public string[] Sources { get; set; } = [];          // vd ["top50","video_usage"]
     public int? BestChartRank { get; set; }
     public int UsVideoCount { get; set; }
+    /// <summary>Tổng view của các video dùng bài trong tuần — để phân hạng khi điểm bằng nhau.</summary>
+    public long VideoPlays { get; set; }
+    public bool IsNew { get; set; }                      // lần đầu vào chart (chartIsNew)
     public bool? IsCommerceMusic { get; set; }
 }
 

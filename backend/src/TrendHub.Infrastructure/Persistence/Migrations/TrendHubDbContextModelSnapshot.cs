@@ -313,6 +313,84 @@ namespace TrendHub.Infrastructure.Persistence.Migrations
                     b.ToTable("video_analysis", "analytics");
                 });
 
+            modelBuilder.Entity("TrendHub.Domain.Analytics.VideoScoreWeekly", b =>
+                {
+                    b.Property<DateOnly>("Week")
+                        .HasColumnType("date")
+                        .HasColumnName("week");
+
+                    b.Property<string>("VideoId")
+                        .HasColumnType("text")
+                        .HasColumnName("video_id");
+
+                    b.Property<double>("AgeHours")
+                        .HasColumnType("double precision")
+                        .HasColumnName("age_hours");
+
+                    b.Property<long>("Comments")
+                        .HasColumnType("bigint")
+                        .HasColumnName("comments");
+
+                    b.Property<DateTimeOffset>("ComputedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("computed_at");
+
+                    b.Property<bool>("Eligible")
+                        .HasColumnType("boolean")
+                        .HasColumnName("eligible");
+
+                    b.Property<double>("Engagement")
+                        .HasColumnType("double precision")
+                        .HasColumnName("engagement");
+
+                    b.Property<long>("Likes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("likes");
+
+                    b.Property<DateTimeOffset>("ObservedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("observed_at");
+
+                    b.Property<long>("Plays")
+                        .HasColumnType("bigint")
+                        .HasColumnName("plays");
+
+                    b.Property<int?>("Rank")
+                        .HasColumnType("integer")
+                        .HasColumnName("rank");
+
+                    b.Property<long>("Saves")
+                        .HasColumnType("bigint")
+                        .HasColumnName("saves");
+
+                    b.Property<double>("Score")
+                        .HasColumnType("double precision")
+                        .HasColumnName("score");
+
+                    b.Property<long>("Shares")
+                        .HasColumnType("bigint")
+                        .HasColumnName("shares");
+
+                    b.Property<double>("Velocity")
+                        .HasColumnType("double precision")
+                        .HasColumnName("velocity");
+
+                    b.Property<bool>("VelocityFromDelta")
+                        .HasColumnType("boolean")
+                        .HasColumnName("velocity_from_delta");
+
+                    b.HasKey("Week", "VideoId")
+                        .HasName("pk_video_score_weekly");
+
+                    b.HasIndex("VideoId")
+                        .HasDatabaseName("ix_video_score_weekly_video_id");
+
+                    b.HasIndex("Week", "Rank")
+                        .HasDatabaseName("ix_video_score_weekly_week_rank");
+
+                    b.ToTable("video_score_weekly", "analytics");
+                });
+
             modelBuilder.Entity("TrendHub.Domain.Analytics.WeeklyHotSound", b =>
                 {
                     b.Property<DateOnly>("Week")
@@ -331,6 +409,10 @@ namespace TrendHub.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_commerce_music");
 
+                    b.Property<bool>("IsNew")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_new");
+
                     b.Property<string>("MusicId")
                         .IsRequired()
                         .HasColumnType("text")
@@ -348,6 +430,10 @@ namespace TrendHub.Infrastructure.Persistence.Migrations
                     b.Property<int>("UsVideoCount")
                         .HasColumnType("integer")
                         .HasColumnName("us_video_count");
+
+                    b.Property<long>("VideoPlays")
+                        .HasColumnType("bigint")
+                        .HasColumnName("video_plays");
 
                     b.HasKey("Week", "Rank")
                         .HasName("pk_weekly_hot_sound");
@@ -986,6 +1072,16 @@ namespace TrendHub.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_video_analysis_videos_video_id");
+                });
+
+            modelBuilder.Entity("TrendHub.Domain.Analytics.VideoScoreWeekly", b =>
+                {
+                    b.HasOne("TrendHub.Domain.Core.Video", null)
+                        .WithMany()
+                        .HasForeignKey("VideoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_video_score_weekly_video_video_id");
                 });
 
             modelBuilder.Entity("TrendHub.Domain.Core.MediaAsset", b =>

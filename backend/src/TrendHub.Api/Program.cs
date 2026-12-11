@@ -5,6 +5,18 @@ using TrendHub.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Lúc BUILD, công cụ "GetDocument.Insider" khởi động app (không chạy server, không mở DB) chỉ để đọc danh sách
+// endpoint rồi ghi backend/openapi.json. Môi trường đó không có user-secrets → đặt chuỗi kết nối GIẢ để
+// AddTrendHubPersistence/Hangfire không báo thiếu. App chạy thật KHÔNG đi vào nhánh này.
+if (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider")
+{
+    builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+    {
+        ["ConnectionStrings:Trends"] = "Host=openapi-build-only",
+        ["ConnectionStrings:Migrator"] = "Host=openapi-build-only",
+    });
+}
+
 // Trong môi trường Development, ASP.NET tự đọc user-secrets theo UserSecretsId (trendhub-local).
 builder.Services.AddTrendHubPersistence(builder.Configuration);
 builder.Services.AddTrendHubIngestion(builder.Configuration);
@@ -25,5 +37,9 @@ app.MapHealthEndpoints();
 app.MapCatalogEndpoints();
 app.MapSeedEndpoints();
 app.MapIngestEndpoints();
+app.MapStatsEndpoints();
+app.MapVideoEndpoints();
+app.MapSoundEndpoints();
+app.MapHashtagEndpoints();
 
 app.Run();

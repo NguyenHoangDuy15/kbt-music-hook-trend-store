@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
 using TrendHub.Application.Budget;
 using TrendHub.Application.Ingestion;
+using TrendHub.Infrastructure.Analytics;
 using TrendHub.Infrastructure.Apify;
 using TrendHub.Infrastructure.Apify.Hashtags;
 using TrendHub.Infrastructure.Apify.Sounds;
@@ -50,6 +51,14 @@ public static class DependencyInjectionIngestion
         services.AddScoped<ISeedSource, KhadinakbarHashtagSource>();
         services.AddScoped<HashtagTrendIngestionService>();
         services.AddScoped<HashtagTrendJob>();
+        // Bước 5: điểm, nhạc hot, snowball (chỉ đọc/ghi DB)
+        services.Configure<AnalyticsOptions>(config.GetSection(AnalyticsOptions.Section));
+        services.AddScoped<VideoScoreService>();
+        services.AddScoped<HotSoundService>();
+        services.AddScoped<SnowballSeedService>();
+        services.AddScoped<ScoreJob>();
+        services.AddScoped<WeeklyHotSoundJob>();
+        services.AddScoped<SeedRefreshJob>();
         services.AddScoped<WeeklyPipelineJob>();
         return services;
     }

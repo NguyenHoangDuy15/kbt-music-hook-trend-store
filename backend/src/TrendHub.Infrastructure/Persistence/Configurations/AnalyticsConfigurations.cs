@@ -5,6 +5,18 @@ using TrendHub.Domain.Core;
 
 namespace TrendHub.Infrastructure.Persistence.Configurations;
 
+internal sealed class VideoScoreWeeklyConfig : IEntityTypeConfiguration<VideoScoreWeekly>
+{
+    public void Configure(EntityTypeBuilder<VideoScoreWeekly> b)
+    {
+        b.ToTable("video_score_weekly", Schemas.Analytics);
+        b.HasKey(x => new { x.Week, x.VideoId });              // 1 video 1 điểm mỗi tuần
+        b.HasIndex(x => new { x.Week, x.Rank });                // "top video tuần này"
+        b.HasIndex(x => x.VideoId);                             // lịch sử điểm của 1 video
+        b.HasOne<Video>().WithMany().HasForeignKey(x => x.VideoId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class WeeklyHotSoundConfig : IEntityTypeConfiguration<WeeklyHotSound>
 {
     public void Configure(EntityTypeBuilder<WeeklyHotSound> b)
