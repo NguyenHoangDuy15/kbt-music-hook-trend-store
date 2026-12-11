@@ -13,7 +13,7 @@ Kho dữ liệu trend TikTok **US**, cập nhật hằng tuần:
 | Nguồn dữ liệu | Apify (gói Free $5/tháng): `khadinakbar/tiktok-sound-scraper`, `nextgensda/tiktok-scraper` |
 | Backend | C# .NET 10 – ASP.NET Core Minimal API + Worker Hangfire, EF Core + Npgsql |
 | CSDL | PostgreSQL 17 + pgvector (Docker local → server bất kỳ chỉ bằng đổi connection string) |
-| Lưu file | MinIO (S3-compatible) → Cloudflare R2/S3 sau này |
+| Lưu file | RustFS (S3-compatible, local) → Cloudflare R2/S3 sau này |
 | Phân tích hook | ffmpeg + Whisper.net + Claude API (Haiku/Sonnet, Message Batches) |
 | Gom cụm | Python (uv) – UMAP + HDBSCAN |
 | Frontend | Node.js – Vite + React + TanStack + shadcn/ui + ECharts |
@@ -29,5 +29,5 @@ Kho dữ liệu trend TikTok **US**, cập nhật hằng tuần:
 
 ```bash
 cp .env.example .env          # điền mật khẩu
-docker compose up -d          # Postgres + MinIO + Metabase
+docker compose up -d          # Postgres + RustFS (S3) + Metabase
 ```

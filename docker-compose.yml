@@ -1,0 +1,87 @@
+# Hạ tầng local của TrendHub. Chạy:  docker compose up -d
+# Ứng dụng (.NET Api/Worker, frontend) KHÔNG nằm ở đây — chạy bằng dotnet/pnpm trên máy,
+# nên DB sống độc lập với vòng đời app (tắt app, dữ liệu vẫn còn).
+name: trendhub
+
+services:
+  # ---------------- PostgreSQL 17 + pgvector ----------------
+  postgres:
+    image: pgvector/pgvector:pg17          # Postgres chính thức + extension pgvector cài sẵn
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?thiếu trong .env}
+      POSTGRES_DB: ${POSTGRES_DB:-trendhub}
+      TRENDHUB_OWNER_PASSWORD: ${TRENDHUB_OWNER_PASSWORD:?thiếu trong .env}
+      TRENDHUB_APP_PASSWORD: ${TRENDHUB_APP_PASSWORD:?thiếu trong .env}
+      TRENDHUB_RO_PASSWORD: ${TRENDHUB_RO_PASSWORD:?thiếu trong .env}
+      TZ: UTC                               # lưu mọi thời gian theo UTC, đổi múi giờ ở tầng hiển thị
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"   # chỉ mở cho máy mình, không mở ra mạng LAN
+    volumes:
+      - pgdata:/var/lib/postgresql/data     # named volume: dữ liệu còn khi xóa container
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - ./db/sql:/sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ${POSTGRES_DB:-trendhub}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # ---------------- Object storage S3-compatible (RustFS) ----------------
+  # Thay cho MinIO (MinIO đã ngừng phát hành image Docker miễn phí).
+  # Code C# dùng AWSSDK.S3 → sau này trỏ sang Cloudflare R2 / AWS S3 chỉ bằng đổi endpoint.
+  s3:
+    image: rustfs/rustfs:1.0.7
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?thiếu trong .env}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?thiếu trong .env}
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+    ports:
+      - "127.0.0.1:${S3_API_PORT:-9000}:9000"       # API S3 (app gọi vào đây)
+      - "127.0.0.1:${S3_CONSOLE_PORT:-9001}:9001"   # giao diện web để xem file
+    volumes:
+      - s3data:/data
+
+  # Container chạy 1 lần: tạo bucket bằng AWS CLI (đúng công cụ dùng được với S3/R2 thật)
+  s3-init:
+    image: amazon/aws-cli:latest
+    depends_on:
+      - s3
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for i in $(seq 1 30); do
+          aws --endpoint-url http://s3:9000 s3api list-buckets >/dev/null 2>&1 && break
+          echo "đợi s3..."; sleep 2
+        done
+        aws --endpoint-url http://s3:9000 s3api head-bucket --bucket ${S3_BUCKET:-trendhub-media} 2>/dev/null \
+          || aws --endpoint-url http://s3:9000 s3 mb s3://${S3_BUCKET:-trendhub-media}
+        aws --endpoint-url http://s3:9000 s3 ls
+    restart: "no"
+
+  # ---------------- Metabase: xem/biểu đồ SQL không cần code ----------------
+  metabase:
+    image: metabase/metabase:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      MB_DB_FILE: /metabase-data/metabase.db   # DB nội bộ của Metabase (lưu dashboard), tách khỏi dữ liệu trend
+    ports:
+      - "127.0.0.1:${METABASE_PORT:-3000}:3000"
+    volumes:
+      - metabasedata:/metabase-data
+
+volumes:
+  pgdata:
+  s3data:
+  metabasedata:
