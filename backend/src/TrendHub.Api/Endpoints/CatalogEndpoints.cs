@@ -9,7 +9,14 @@ namespace TrendHub.Api.Endpoints;
 public static class CatalogEndpoints
 {
     public record ColumnInfo(string Name, string Type, bool Nullable);
-    public record TableInfo(string Schema, string Table, long RowCount, string? Description, ColumnInfo[] Columns);
+    /// <param name="LastUpdated">Độ tươi: thời điểm mới nhất trong cột thời gian đặc trưng của bảng (null = chưa biết / bảng rỗng).</param>
+    public record TableInfo(string Schema, string Table, long RowCount, string? Description, ColumnInfo[] Columns,
+        DateTimeOffset? LastUpdated, string? FreshnessColumn);
+
+    // Cột nói "dữ liệu mới tới lúc nào", ưu tiên từ trái sang phải. Bảng mới có cột trùng tên là tự có độ tươi.
+    private static readonly string[] FreshnessColumns =
+        ["observed_at", "last_seen_at", "last_seen", "computed_at", "finished_at", "started_at", "fetched_at",
+         "created_at", "updated_at", "first_seen"];
 
     // Mô tả ngắn cho người xem (sẽ hiện trên trang "Kho có gì" ở frontend)
     private static readonly Dictionary<string, string> Descriptions = new()
@@ -26,6 +33,7 @@ public static class CatalogEndpoints
         ["core.video_snapshot"] = "View/like/comment/share/save theo thời điểm",
         ["core.media_asset"] = "File đã lưu trong S3 (MP4, khung hình, ảnh bìa)",
         ["analytics.weekly_hot_sound"] = "150 bài hot mỗi tuần",
+        ["analytics.video_score_weekly"] = "Điểm + hạng của từng video theo tuần (tốc độ lên view, tương tác)",
         ["analytics.video_analysis"] = "Claude phân tích hook / format / style",
         ["analytics.hook_embedding"] = "Vector nhúng câu hook (pgvector)",
         ["analytics.hook_cluster"] = "Cụm hook hằng tuần",
@@ -69,14 +77,31 @@ public static class CatalogEndpoints
                 var names = r.GetFieldValue<string[]>(3);
                 var types = r.GetFieldValue<string[]>(4);
                 var nullable = r.GetFieldValue<bool[]>(5);
+                // Chỉ nhận cột kiểu timestamp (tránh nhầm cột date/text trùng tên)
+                var fresh = FreshnessColumns.FirstOrDefault(f =>
+                    Array.IndexOf(names, f) is var i and >= 0 && types[i].StartsWith("timestamp"));
                 result.Add(new TableInfo(schema, table, r.GetInt64(2),
                     Descriptions.GetValueOrDefault($"{schema}.{table}"),
-                    names.Select((n, i) => new ColumnInfo(n, types[i], nullable[i])).ToArray()));
+                    names.Select((n, i) => new ColumnInfo(n, types[i], nullable[i])).ToArray(), null, fresh));
+            }
+            await r.CloseAsync();
+
+            // Độ tươi: 1 câu max() cho mỗi bảng có cột thời gian. Tên bảng/cột lấy từ catalog của Postgres
+            // (không phải từ người dùng) và được bọc "..." → không có nguy cơ SQL injection.
+            for (var i = 0; i < result.Count; i++)
+            {
+                var t = result[i];
+                if (t.FreshnessColumn is null || t.RowCount == 0) continue;
+                await using var mx = new NpgsqlCommand(
+                    $"select max(\"{t.FreshnessColumn}\") from \"{t.Schema}\".\"{t.Table}\"", conn);
+                if (await mx.ExecuteScalarAsync(ct) is DateTime dt)
+                    result[i] = t with { LastUpdated = new DateTimeOffset(DateTime.SpecifyKind(dt, DateTimeKind.Utc)) };
             }
             return Results.Ok(result);
         })
+        .Produces<List<TableInfo>>()
         .WithName("GetCatalog")
         .WithTags("Catalog")
-        .WithSummary("Danh sách bảng trong kho, số dòng và cột");
+        .WithSummary("Danh sách bảng trong kho: số dòng, cột, độ tươi (thời điểm dữ liệu mới nhất)");
     }
 }

@@ -17,6 +17,9 @@ public static class VideoEndpoints
     public record SnapshotDto(DateTimeOffset ObservedAt, long? Plays, long? Likes, long? Comments, long? Shares, long? Saves);
     public record SourceDto(DateTimeOffset ObservedAt, string? Channel, string? Seed, long RunId);
     public record ScoreDto(DateOnly Week, double Score, int? Rank, double Velocity, double Engagement);
+    /// <summary>Day: 0 = thứ 2 … 6 = Chủ nhật; Hour: 0–23 giờ New York.</summary>
+    public record HeatCell(int Day, int Hour, int Videos, double AvgScore);
+    public record Heatmap(DateOnly? Week, HeatCell[] Cells);
     public record VideoDetail(VideoItem Video, SnapshotDto[] Snapshots, SourceDto[] FoundBy, ScoreDto[] Scores);
 
     public static void MapVideoEndpoints(this IEndpointRouteBuilder app)
@@ -95,7 +98,30 @@ public static class VideoEndpoints
 
             return Results.Ok(new VideoDetail(ToItem(latest, v, handle, music, tags), snaps, found, scores));
         })
+        .Produces<VideoDetail>()
+        .Produces(StatusCodes.Status404NotFound)
         .WithSummary("Chi tiết 1 video: số liệu theo thời gian, tìm thấy nhờ seed/kênh nào, điểm từng tuần");
+
+        // Heatmap "đăng lúc nào thì lên": thứ × giờ (giờ New York) của video trong tuần, đếm + điểm trung bình.
+        // Chỉ video sạch (eligible). Không cần phân tích hook → làm được ngay từ dữ liệu Bước 4–5.
+        g.MapGet("/heatmap", async (TrendHubDbContext db, DateOnly? week, CancellationToken ct) =>
+        {
+            var w = await ApiWeek.ResolveAsync(db, week, ct);
+            if (w is null) return new Heatmap(null, []);
+            var rows = await (from s in db.VideoScores
+                              join v in db.Videos on s.VideoId equals v.VideoId
+                              where s.Week == w && s.Eligible && v.CreatedAtTiktok != null
+                              select new { v.CreatedAtTiktok, s.Score }).ToListAsync(ct);
+            var ny = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+            var cells = rows
+                .Select(r => (Local: TimeZoneInfo.ConvertTime(r.CreatedAtTiktok!.Value, ny), r.Score))
+                // Thứ 2 = 0 … Chủ nhật = 6 (DayOfWeek của .NET bắt đầu từ Chủ nhật = 0)
+                .GroupBy(x => (Day: ((int)x.Local.DayOfWeek + 6) % 7, x.Local.Hour))
+                .Select(g => new HeatCell(g.Key.Day, g.Key.Hour, g.Count(), Math.Round(g.Average(x => x.Score), 3)))
+                .OrderBy(c => c.Day).ThenBy(c => c.Hour).ToArray();
+            return new Heatmap(w, cells);
+        })
+        .WithSummary("Video của tuần theo thứ × giờ đăng (giờ New York): số video + điểm trung bình");
     }
 
     private static VideoItem ToItem(TrendHub.Domain.Analytics.VideoScoreWeekly? s, TrendHub.Domain.Core.Video v,

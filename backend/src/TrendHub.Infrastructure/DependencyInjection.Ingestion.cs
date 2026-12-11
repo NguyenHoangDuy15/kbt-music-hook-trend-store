@@ -13,6 +13,8 @@ using TrendHub.Infrastructure.Apify.Videos;
 using TrendHub.Infrastructure.Budget;
 using TrendHub.Infrastructure.Ingestion;
 using TrendHub.Infrastructure.Jobs;
+using TrendHub.Infrastructure.Media;
+using TrendHub.Application.Media;
 
 namespace TrendHub.Infrastructure;
 
@@ -60,6 +62,17 @@ public static class DependencyInjectionIngestion
         services.AddScoped<WeeklyHotSoundJob>();
         services.AddScoped<SeedRefreshJob>();
         services.AddScoped<WeeklyPipelineJob>();
+        // Bước 6: kho S3 + chép ảnh bìa
+        services.Configure<S3Options>(config.GetSection(S3Options.Section));
+        services.Configure<CoverCopyOptions>(config.GetSection(CoverCopyOptions.Section));
+        services.AddSingleton<IMediaStore, S3MediaStore>();   // 1 S3 client cho cả app (giữ kết nối)
+        services.AddHttpClient(CoverCopyService.HttpClientName, h =>
+            {
+                h.Timeout = TimeSpan.FromSeconds(20);
+                h.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; TrendHub/1.0)");
+            });
+        services.AddScoped<CoverCopyService>();
+        services.AddScoped<CoverCopyJob>();
         return services;
     }
 

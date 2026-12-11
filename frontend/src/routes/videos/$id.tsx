@@ -1,0 +1,118 @@
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { ExternalLink, Sparkles } from 'lucide-react'
+import { useMemo } from 'react'
+import type { S } from '@/api/client'
+import { useVideo } from '@/api/queries'
+import { VideoFlags } from '@/components/badges'
+import { EChart } from '@/components/EChart'
+import { INK, SERIES } from '@/lib/chart-theme'
+import { TikTokPlayer } from '@/components/media'
+import { Empty, ErrorBox, Loading, Section, Stat } from '@/components/page'
+import { Button } from '@/components/ui/button'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { fmtCompact, fmtDateTime, fmtInt, fmtPct, fmtScore, fmtWeek } from '@/lib/format'
+
+export const Route = createFileRoute('/videos/$id')({ component: VideoPage })
+
+const CHANNEL: Record<string, string> = { Search: 'Tìm từ khóa', Hashtag: 'Hashtag', Sound: 'Nhạc', Feed: 'Feed For You' }
+
+function VideoPage() {
+  const { id } = Route.useParams()
+  const { data, error, isLoading, refetch } = useVideo(id)
+  if (isLoading) return <Loading rows={10} />
+  if (error || !data) return <ErrorBox error={error} onRetry={refetch} />
+  const v = data.video
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
+      <div className="space-y-3">
+        <TikTokPlayer videoId={v.videoId} />
+        <Button variant="outline" asChild className="w-full max-w-[340px]">
+          <a href={v.url} target="_blank" rel="noreferrer"><ExternalLink /> Mở trên TikTok</a>
+        </Button>
+      </div>
+
+      <div className="min-w-0 space-y-4">
+        <div>
+          <p className="text-sm text-muted-foreground">@{v.authorHandle ?? '?'} · đăng {fmtDateTime(v.createdAt)}{v.durationS ? ` · ${v.durationS}s` : ''}</p>
+          <h1 className="mt-1 text-lg font-medium">{v.caption || <i className="text-muted-foreground">(không có chú thích)</i>}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <VideoFlags isAd={v.isAd} isBranded={v.isBranded} isPhoto={v.isPhoto} />
+            {v.hashtags.map((t) => (
+              <Link key={t} to="/videos" search={{ hashtag: t }} className="text-sm text-[#1757ac] hover:underline">#{t}</Link>
+            ))}
+          </div>
+          {v.musicId && (
+            <p className="mt-2 text-sm">
+              Nhạc: <Link to="/sounds/$id" params={{ id: v.musicId }} className="font-medium hover:underline">{v.musicTitle ?? v.musicId}</Link>
+            </p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Stat label="Điểm tuần" value={fmtScore(v.score)} hint={v.rank ? `hạng ${v.rank}` : 'không xếp hạng'} />
+          <Stat label="Lượt xem" value={fmtCompact(v.plays)} hint={`${fmtCompact(v.velocity)} view/giờ`} />
+          <Stat label="Tương tác" value={fmtPct(v.engagement)} hint="(like+bình luận+share+lưu) / view" />
+          <Stat label="Lượt lưu" value={fmtCompact(v.saves)} hint={`${fmtCompact(v.shares)} lượt share`} />
+        </div>
+
+        <Section title="Lượt xem theo thời gian" description="Mỗi lần actor thấy lại video là 1 điểm.">
+          <PlaysChart snaps={data.snapshots} />
+        </Section>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <Section title="Tìm thấy nhờ đâu">
+            <Table>
+              <TableHeader><TableRow><TableHead>Lúc</TableHead><TableHead>Kênh</TableHead><TableHead>Seed</TableHead></TableRow></TableHeader>
+              <TableBody>
+                {data.foundBy.map((f, i) => (
+                  <TableRow key={i}>
+                    <TableCell className="text-muted-foreground">{fmtDateTime(f.observedAt)}</TableCell>
+                    <TableCell>{CHANNEL[f.channel ?? ''] ?? f.channel ?? '—'}</TableCell>
+                    <TableCell className="max-w-40 truncate">{f.seed ?? '—'}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Section>
+          <Section title="Điểm từng tuần">
+            <ul className="space-y-1 text-sm tabular-nums">
+              {data.scores.map((s) => (
+                <li key={s.week} className="flex justify-between">
+                  <span>Tuần {fmtWeek(s.week)}</span>
+                  <span>điểm <b>{fmtScore(s.score)}</b>{s.rank ? ` · hạng ${fmtInt(s.rank)}` : ''}</span>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        </div>
+
+        <Section title="Phân tích hook">
+          <Empty title="Chưa phân tích">
+            <Sparkles className="mx-auto mb-1 size-4" />
+            Bước 7 sẽ cho Claude xem video để chỉ ra câu hook, format, style và video tương tự.
+          </Empty>
+        </Section>
+      </div>
+    </div>
+  )
+}
+
+function PlaysChart({ snaps }: { snaps: S['SnapshotDto'][] }) {
+  const option = useMemo(() => ({
+    grid: { left: 56, right: 24, top: 16, bottom: 32 },
+    tooltip: { trigger: 'axis', valueFormatter: (v: number) => `${fmtInt(v)} lượt xem` },
+    xAxis: { type: 'time', axisLine: { lineStyle: { color: INK.grid } } },
+    yAxis: { type: 'value', axisLabel: { formatter: (v: number) => fmtCompact(v) }, splitLine: { lineStyle: { color: INK.grid } } },
+    series: [{
+      name: 'Lượt xem', type: 'line', color: SERIES[0], lineStyle: { width: 2 }, symbolSize: 8,
+      data: snaps.filter((s) => s.plays != null).map((s) => [s.observedAt, s.plays]),
+    }],
+  }), [snaps])
+  return (
+    <>
+      <EChart option={option} height={200} ariaLabel="Lượt xem của video theo thời gian" />
+      {snaps.length < 2 && <p className="text-xs text-muted-foreground">Mới thấy video 1 lần: cần lần thứ 2 để thấy tốc độ tăng.</p>}
+    </>
+  )
+}

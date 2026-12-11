@@ -23,6 +23,11 @@
     <PackageVersion Include="Pgvector" Version="0.3.2" />
     <PackageVersion Include="Pgvector.EntityFrameworkCore" Version="0.3.0" />
     <!-- Lập lịch job (Bước 3) -->
+    <!-- S3 (RustFS local, R2/S3 khi lên server): ảnh bìa, sau này MP4/khung hình -->
+    <PackageVersion Include="AWSSDK.S3" Version="4.1.4.3" />
+    <!-- Thu nhỏ ảnh bìa (MIT). NativeAssets.Linux: thư viện native cho server Linux (macOS đã có sẵn trong SkiaSharp) -->
+    <PackageVersion Include="SkiaSharp" Version="4.159.0" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
     <PackageVersion Include="Hangfire.Core" Version="1.8.25" />
     <PackageVersion Include="Hangfire.NetCore" Version="1.8.25" />
     <PackageVersion Include="Hangfire.AspNetCore" Version="1.8.25" />

@@ -60,7 +60,7 @@ internal static class NextgensdaMapper
             // Bài ảnh: ưu tiên cờ rõ ràng; nếu không có thì duration = 0 ĐÚNG BẰNG 0 (null ≠ ảnh, xem ghi chú class)
             IsPhoto: Bool(item, "isPhoto", "imagePost", "isSlideshow") ?? duration == 0,
             IsBranded: BrandedContent.Detect(hashtags, musicTitle),
-            CoverUrl: Str(item, "videoCover", "cover", "videoMeta.coverUrl"),
+            CoverUrl: PickCover(item),
             Channel: channel,
             SeedValue: channel switch
             {
@@ -72,6 +72,18 @@ internal static class NextgensdaMapper
             MusicAuthor: Str(item, "musicAuthor", "music.authorName", "musicMeta.musicAuthor"),
             MusicDurationS: Int(item, "musicDuration", "music.duration", "musicMeta.duration"),
             MusicOriginal: Bool(item, "musicOriginal", "music.original", "musicMeta.musicOriginal"));
+    }
+
+    /// <summary>
+    /// Ảnh bìa trình duyệt xem được. "videoCover" thường là HEIC (~95% video thật 11/12/2026) — Chrome/Firefox
+    /// không hiển thị, .NET cũng không đọc được. Khi đó lấy "videoDynamicCover" (ảnh gốc JPEG/WebP/PNG).
+    /// Không tự đổi đuôi .heic → .jpeg được: link có chữ ký, đổi là 403.
+    /// </summary>
+    internal static string? PickCover(JsonElement item)
+    {
+        var cover = Str(item, "videoCover", "cover", "videoMeta.coverUrl");
+        if (cover is null || !cover.Contains(".heic", StringComparison.OrdinalIgnoreCase)) return cover;
+        return Str(item, "videoDynamicCover") ?? cover;
     }
 
     /// <summary>

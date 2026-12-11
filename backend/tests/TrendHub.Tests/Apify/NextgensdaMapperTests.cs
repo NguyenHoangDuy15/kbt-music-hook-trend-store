@@ -50,6 +50,16 @@ public sealed class NextgensdaMapperTests
         Assert.Null(rows[5]);                     // thiếu id
     }
 
+    [Theory]
+    [InlineData("""{"videoCover":"https://p16/a~tplv-x:300:400.heic?x=1","videoDynamicCover":"https://p16/a~tplv-origin.image?x=2"}""",
+        "https://p16/a~tplv-origin.image?x=2")]   // HEIC → lấy ảnh gốc
+    [InlineData("""{"videoCover":"https://p16/a~tplv-photomode:480:0.webp?x=1","videoDynamicCover":"https://p16/b?x=2"}""",
+        "https://p16/a~tplv-photomode:480:0.webp?x=1")]   // WebP xem được → giữ
+    [InlineData("""{"videoCover":"https://p16/a.heic?x=1"}""", "https://p16/a.heic?x=1")]   // không có lựa chọn khác
+    [InlineData("""{}""", null)]
+    public void Picks_browser_friendly_cover(string json, string? expected) =>
+        Assert.Equal(expected, NextgensdaMapper.PickCover(JsonDocument.Parse(json).RootElement));
+
     [Fact]
     public void Maps_every_video_row_of_real_sample_when_present()
     {

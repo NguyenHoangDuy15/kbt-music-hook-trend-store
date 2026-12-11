@@ -23,11 +23,57 @@
         "tags": [
           "Catalog"
         ],
-        "summary": "Danh sách bảng trong kho, số dòng và cột",
+        "summary": "Danh sách bảng trong kho: số dòng, cột, độ tươi (thời điểm dữ liệu mới nhất)",
         "operationId": "GetCatalog",
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TableInfo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/collect/check": {
+      "get": {
+        "tags": [
+          "Ingest"
+        ],
+        "summary": "Nút \"Lấy thêm video\" bấm được không, chi phí ước tính (không chạy gì)",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "value",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionCheck"
+                }
+              }
+            }
           }
         }
       }
@@ -90,7 +136,17 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStatus"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
           }
         }
       }
@@ -114,11 +170,7 @@
             "name": "limit",
             "in": "query",
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "type": "integer",
               "format": "int32"
             }
           }
@@ -130,6 +182,57 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HashtagTop"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/media/covers/{kind}/{id}": {
+      "get": {
+        "tags": [
+          "Media"
+        ],
+        "summary": "Ảnh bìa video/nhạc (kind = video | sound): bản sao S3, chưa có thì chuyển tới link TikTok",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/media/covers/copy": {
+      "post": {
+        "tags": [
+          "Media"
+        ],
+        "summary": "Chép ảnh bìa chưa có về S3 (không gọi Apify, miễn phí)",
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Enqueued"
                 }
               }
             }
@@ -216,11 +319,7 @@
             "name": "ingestRunId",
             "in": "query",
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "type": "integer",
               "format": "int64"
             }
           }
@@ -263,11 +362,7 @@
             "name": "limit",
             "in": "query",
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "type": "integer",
               "format": "int32"
             }
           }
@@ -306,8 +401,15 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK"
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recompute"
+                }
+              }
+            }
           }
         }
       }
@@ -345,11 +447,7 @@
             "name": "minScore",
             "in": "query",
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
-              "type": [
-                "number",
-                "string"
-              ],
+              "type": "number",
               "format": "double"
             }
           },
@@ -378,11 +476,7 @@
             "name": "page",
             "in": "query",
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "type": "integer",
               "format": "int32"
             }
           },
@@ -390,11 +484,7 @@
             "name": "pageSize",
             "in": "query",
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "type": "integer",
               "format": "int32"
             }
           }
@@ -431,7 +521,47 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/videos/heatmap": {
+      "get": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Video của tuần theo thứ × giờ đăng (giờ New York): số video + điểm trung bình",
+        "parameters": [
+          {
+            "name": "week",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Heatmap"
+                }
+              }
+            }
           }
         }
       }
@@ -507,11 +637,7 @@
             "name": "page",
             "in": "query",
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "type": "integer",
               "format": "int32"
             }
           },
@@ -519,11 +645,7 @@
             "name": "pageSize",
             "in": "query",
             "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "type": "integer",
               "format": "int32"
             }
           }
@@ -563,12 +685,40 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoundDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
           }
         }
       }
     },
     "/api/sounds/refresh": {
+      "get": {
+        "tags": [
+          "Sounds"
+        ],
+        "summary": "Nút \"Lấy thêm nhạc hot mới\" bấm được không, chi phí ước tính bao nhiêu (không chạy gì)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionCheck"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "tags": [
           "Sounds"
@@ -601,9 +751,74 @@
   },
   "components": {
     "schemas": {
+      "ActionCheck": {
+        "required": [
+          "allowed",
+          "reason",
+          "nextAllowedAt",
+          "estimateUsd"
+        ],
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextAllowedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "estimateUsd": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "ChartPoint": {
+        "required": [
+          "observedAt",
+          "chart",
+          "rank",
+          "rankChange",
+          "isNew"
+        ],
+        "type": "object",
+        "properties": {
+          "observedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "chart": {
+            "type": "string"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rankChange": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "isNew": {
+            "type": "boolean"
+          }
+        }
+      },
       "CollectAccepted": {
         "required": [
           "jobId",
+          "scoreJobId",
           "estimateUsd"
         ],
         "type": "object",
@@ -611,12 +826,11 @@
           "jobId": {
             "type": "string"
           },
+          "scoreJobId": {
+            "type": "string"
+          },
           "estimateUsd": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
+            "type": "number",
             "format": "double"
           }
         }
@@ -636,6 +850,36 @@
           }
         }
       },
+      "ColumnInfo": {
+        "required": [
+          "name",
+          "type",
+          "nullable"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "nullable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Enqueued": {
+        "required": [
+          "jobId"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          }
+        }
+      },
       "HashtagStat": {
         "required": [
           "tag",
@@ -651,35 +895,19 @@
             "type": "string"
           },
           "videos": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "topVideos": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "avgScore": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
+            "type": "number",
             "format": "double"
           },
           "totalPlays": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int64"
           },
           "isSeed": {
@@ -709,6 +937,55 @@
           }
         }
       },
+      "HeatCell": {
+        "required": [
+          "day",
+          "hour",
+          "videos",
+          "avgScore"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hour": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "videos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "avgScore": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "Heatmap": {
+        "required": [
+          "week",
+          "cells"
+        ],
+        "type": "object",
+        "properties": {
+          "week": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "cells": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeatCell"
+            }
+          }
+        }
+      },
       "HotSoundDto": {
         "required": [
           "rank",
@@ -729,11 +1006,7 @@
         "type": "object",
         "properties": {
           "rank": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "musicId": {
@@ -752,11 +1025,7 @@
             ]
           },
           "score": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
+            "type": "number",
             "format": "double"
           },
           "sources": {
@@ -766,28 +1035,18 @@
             }
           },
           "bestChartRank": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ],
             "format": "int32"
           },
           "videoCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "videoPlays": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int64"
           },
           "isNew": {
@@ -838,6 +1097,70 @@
           }
         }
       },
+      "HotWeek": {
+        "required": [
+          "week",
+          "rank",
+          "score"
+        ],
+        "type": "object",
+        "properties": {
+          "week": {
+            "type": "string",
+            "format": "date"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "JobStatus": {
+        "required": [
+          "jobId",
+          "state",
+          "createdAt",
+          "method",
+          "result",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "state": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "method": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "result": { },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "LastRun": {
         "required": [
           "actor",
@@ -859,19 +1182,11 @@
             "type": "string"
           },
           "items": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "costUsd": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
+            "type": "number",
             "format": "double"
           }
         }
@@ -887,42 +1202,27 @@
           "hotSoundsLatestWeek",
           "apifySpend",
           "ratios",
-          "lastRuns"
+          "lastRuns",
+          "weeks"
         ],
         "type": "object",
         "properties": {
           "videos": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "sounds": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "authors": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "activeSeedsBySource": {
             "type": "object",
             "additionalProperties": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "type": "integer",
               "format": "int32"
             }
           },
@@ -934,19 +1234,11 @@
             "format": "date"
           },
           "videosLatestWeek": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "hotSoundsLatestWeek": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "apifySpend": {
@@ -960,6 +1252,12 @@
             "items": {
               "$ref": "#/components/schemas/LastRun"
             }
+          },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeekStat"
+            }
           }
         }
       },
@@ -972,28 +1270,43 @@
         "type": "object",
         "properties": {
           "photo": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
+            "type": "number",
             "format": "double"
           },
           "ad": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
+            "type": "number",
             "format": "double"
           },
           "branded": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "Recompute": {
+        "required": [
+          "week",
+          "scoreJobId",
+          "hotSoundsJobId",
+          "snowballJobId"
+        ],
+        "type": "object",
+        "properties": {
+          "week": {
             "type": [
-              "number",
+              "null",
               "string"
             ],
-            "format": "double"
+            "format": "date"
+          },
+          "scoreJobId": {
+            "type": "string"
+          },
+          "hotSoundsJobId": {
+            "type": "string"
+          },
+          "snowballJobId": {
+            "type": "string"
           }
         }
       },
@@ -1012,11 +1325,7 @@
             "type": "string"
           },
           "estimateUsd": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
+            "type": "number",
             "format": "double"
           }
         }
@@ -1057,11 +1366,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int64"
           },
           "actor": {
@@ -1085,19 +1390,11 @@
             "format": "date-time"
           },
           "items": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "costUsd": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
+            "type": "number",
             "format": "double"
           },
           "error": {
@@ -1120,6 +1417,41 @@
           }
         }
       },
+      "ScoreDto": {
+        "required": [
+          "week",
+          "score",
+          "rank",
+          "velocity",
+          "engagement"
+        ],
+        "type": "object",
+        "properties": {
+          "week": {
+            "type": "string",
+            "format": "date"
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          },
+          "rank": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "velocity": {
+            "type": "number",
+            "format": "double"
+          },
+          "engagement": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "SeedDto": {
         "required": [
           "id",
@@ -1135,11 +1467,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int64"
           },
           "kind": {
@@ -1152,11 +1480,9 @@
             "type": "string"
           },
           "rank": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ],
             "format": "int32"
           },
@@ -1175,12 +1501,92 @@
             "format": "date-time"
           },
           "videoCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "SnapshotDto": {
+        "required": [
+          "observedAt",
+          "plays",
+          "likes",
+          "comments",
+          "shares",
+          "saves"
+        ],
+        "type": "object",
+        "properties": {
+          "observedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "plays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "likes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "comments": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "shares": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "saves": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "SoundDetail": {
+        "required": [
+          "sound",
+          "chartHistory",
+          "hotWeeks",
+          "topVideos"
+        ],
+        "type": "object",
+        "properties": {
+          "sound": {
+            "$ref": "#/components/schemas/SoundDto"
+          },
+          "chartHistory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChartPoint"
+            }
+          },
+          "hotWeeks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HotWeek"
+            }
+          },
+          "topVideos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SoundVideo"
+            }
           }
         }
       },
@@ -1233,11 +1639,9 @@
             ]
           },
           "durationS": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ],
             "format": "int32"
           },
@@ -1254,6 +1658,69 @@
           }
         }
       },
+      "SoundVideo": {
+        "required": [
+          "videoId",
+          "url",
+          "caption",
+          "plays",
+          "score"
+        ],
+        "type": "object",
+        "properties": {
+          "videoId": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "caption": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "plays": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "SourceDto": {
+        "required": [
+          "observedAt",
+          "channel",
+          "seed",
+          "runId"
+        ],
+        "type": "object",
+        "properties": {
+          "observedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "channel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "seed": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "runId": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "SpendInfo": {
         "required": [
           "monthUsd",
@@ -1263,28 +1730,97 @@
         "type": "object",
         "properties": {
           "monthUsd": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
+            "type": "number",
             "format": "double"
           },
           "capUsd": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
+            "type": "number",
             "format": "double"
           },
           "planUsd": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "TableInfo": {
+        "required": [
+          "schema",
+          "table",
+          "rowCount",
+          "description",
+          "columns",
+          "lastUpdated",
+          "freshnessColumn"
+        ],
+        "type": "object",
+        "properties": {
+          "schema": {
+            "type": "string"
+          },
+          "table": {
+            "type": "string"
+          },
+          "rowCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "description": {
             "type": [
-              "number",
+              "null",
+              "string"
+            ]
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ColumnInfo"
+            }
+          },
+          "lastUpdated": {
+            "type": [
+              "null",
               "string"
             ],
-            "format": "double"
+            "format": "date-time"
+          },
+          "freshnessColumn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "VideoDetail": {
+        "required": [
+          "video",
+          "snapshots",
+          "foundBy",
+          "scores"
+        ],
+        "type": "object",
+        "properties": {
+          "video": {
+            "$ref": "#/components/schemas/VideoItem"
+          },
+          "snapshots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SnapshotDto"
+            }
+          },
+          "foundBy": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceDto"
+            }
+          },
+          "scores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScoreDto"
+            }
           }
         }
       },
@@ -1335,11 +1871,9 @@
             "format": "date-time"
           },
           "durationS": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ],
             "format": "int32"
           },
@@ -1362,75 +1896,41 @@
             ]
           },
           "plays": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int64"
           },
           "likes": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int64"
           },
           "comments": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int64"
           },
           "shares": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int64"
           },
           "saves": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int64"
           },
           "velocity": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
+            "type": "number",
             "format": "double"
           },
           "engagement": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
+            "type": "number",
             "format": "double"
           },
           "score": {
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ],
+            "type": "number",
             "format": "double"
           },
           "rank": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ],
             "format": "int32"
           },
@@ -1475,27 +1975,15 @@
             "format": "date"
           },
           "total": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "page": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "pageSize": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "format": "int32"
           },
           "items": {
@@ -1503,6 +1991,33 @@
             "items": {
               "$ref": "#/components/schemas/VideoItem"
             }
+          }
+        }
+      },
+      "WeekStat": {
+        "required": [
+          "week",
+          "videos",
+          "eligible",
+          "hotSounds"
+        ],
+        "type": "object",
+        "properties": {
+          "week": {
+            "type": "string",
+            "format": "date"
+          },
+          "videos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "eligible": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hotSounds": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       }
@@ -1520,6 +2035,9 @@
     },
     {
       "name": "Hashtags"
+    },
+    {
+      "name": "Media"
     },
     {
       "name": "Seeds"

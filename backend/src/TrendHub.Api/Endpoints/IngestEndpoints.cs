@@ -15,7 +15,7 @@ public static class IngestEndpoints
 {
     public record Enqueued(string JobId);
     public record CollectRequest(string Kind, string Value);
-    public record CollectAccepted(string JobId, decimal EstimateUsd);
+    public record CollectAccepted(string JobId, string ScoreJobId, decimal EstimateUsd);
     public record Refused(string Reason, DateTimeOffset? NextAllowedAt);
 
     public static void MapIngestEndpoints(this IEndpointRouteBuilder app)
@@ -35,24 +35,36 @@ public static class IngestEndpoints
         .WithSummary("Nhập lại kết quả 1 run video Apify đã chạy (không tốn tiền)");
 
         // ---- Nút "Lấy thêm video" cho 1 hashtag / từ khóa / sound ----
+        // Xem trước (không chạy gì, không tốn tiền): khóa nút + hiện ước tính trước khi bấm
+        app.MapGet("/api/collect/check", async (string? kind, string? value, IBudgetGuard budget, IVideoSource source,
+            VideoCollectPlanner planner, JobStorage storage, CancellationToken ct) =>
+        {
+            // Chưa nhập gì → ước tính với 1 từ khóa bất kỳ (mọi loại đều xin ManualItems video, cùng giá)
+            var k = Enum.TryParse<SeedKind>(kind, true, out var parsed) ? parsed : SeedKind.Keyword;
+            return await CheckCollectAsync(k, string.IsNullOrWhiteSpace(value) ? "preview" : value.Trim(),
+                budget, source, planner, storage, ct);
+        })
+        .WithTags("Ingest")
+        .WithSummary("Nút \"Lấy thêm video\" bấm được không, chi phí ước tính (không chạy gì)");
+
         app.MapPost("/api/collect", async (CollectRequest req, IBudgetGuard budget, IVideoSource source,
             VideoCollectPlanner planner, IBackgroundJobClient jobs, JobStorage storage, CancellationToken ct) =>
         {
             if (!Enum.TryParse<SeedKind>(req.Kind, true, out var kind) || string.IsNullOrWhiteSpace(req.Value)
                 || req.Value.Length > 100)
                 return Results.BadRequest(new { error = "kind phải là hashtag | keyword | sound, value 1–100 ký tự" });
-            if (HangfireJobs.IsPending<VideoCollectJob>(storage, _ => true))
-                return Results.Conflict(new Refused("Đang có một lần lấy video chưa xong", null));
-
-            // Ước tính bằng đúng kế hoạch job sẽ chạy (BuildManualAsync chỉ đọc DB, chưa tiêu tiền)
-            var plan = await planner.BuildManualAsync(kind, req.Value, ct);
-            var estimate = source.EstimateCostUsd(plan.Query.MaxItems);
-            var decision = await budget.CheckAsync(BudgetBucket.ManualVideos, source.Actor, estimate, ct);
-            if (!decision.Allowed)
-                return Results.Conflict(new Refused(decision.Reason ?? "Không đủ ngân sách", decision.NextAllowedAt));
+            var check = await CheckCollectAsync(kind, req.Value.Trim(), budget, source, planner, storage, ct);
+            if (!check.Allowed)
+                return Results.Conflict(new Refused(check.Reason ?? "Không đủ ngân sách", check.NextAllowedAt));
+            var estimate = check.EstimateUsd;
 
             var id = jobs.Enqueue<VideoCollectJob>(j => j.RunManualAsync(kind, req.Value.Trim(), "api", CancellationToken.None));
-            return Results.Accepted($"/api/jobs/{id}", new CollectAccepted(id, estimate));
+            // Bảng video đọc từ điểm tuần → phải chấm lại thì video mới hiện. Rồi tính lại nhạc hot (số video
+            // dùng bài thay đổi) + chép ảnh bìa. Cả 3 đều miễn phí.
+            var score = jobs.ContinueJobWith<ScoreJob>(id, j => j.RunAsync(null, CancellationToken.None));
+            jobs.ContinueJobWith<WeeklyHotSoundJob>(score, j => j.RunAsync(null, CancellationToken.None));
+            jobs.ContinueJobWith<CoverCopyJob>(id, j => j.RunAsync(CancellationToken.None), JobContinuationOptions.OnAnyFinishedState);
+            return Results.Accepted($"/api/jobs/{id}", new CollectAccepted(id, score, estimate));
         })
         .WithTags("Ingest")
         .Produces<CollectAccepted>(StatusCodes.Status202Accepted)
@@ -63,6 +75,20 @@ public static class IngestEndpoints
         app.MapGet("/api/jobs/{id}", (string id, JobStorage storage) =>
             HangfireJobs.Get(storage, id) is { } s ? Results.Ok(s) : Results.NotFound())
         .WithTags("Ingest")
+        .Produces<HangfireJobs.JobStatus>()
+        .Produces(StatusCodes.Status404NotFound)
         .WithSummary("Trạng thái + kết quả 1 job (vd {newSounds, costUsd})");
+    }
+
+    private static async Task<SoundEndpoints.ActionCheck> CheckCollectAsync(SeedKind kind, string value, IBudgetGuard budget,
+        IVideoSource source, VideoCollectPlanner planner, JobStorage storage, CancellationToken ct)
+    {
+        // Ước tính bằng đúng kế hoạch job sẽ chạy (BuildManualAsync chỉ đọc DB, chưa tiêu tiền)
+        var plan = await planner.BuildManualAsync(kind, value, ct);
+        var estimate = source.EstimateCostUsd(plan.Query.MaxItems);
+        if (HangfireJobs.IsPending<VideoCollectJob>(storage, _ => true))
+            return new SoundEndpoints.ActionCheck(false, "Đang có một lần lấy video chưa xong", null, estimate);
+        var decision = await budget.CheckAsync(BudgetBucket.ManualVideos, source.Actor, estimate, ct);
+        return new SoundEndpoints.ActionCheck(decision.Allowed, decision.Reason, decision.NextAllowedAt, estimate);
     }
 }

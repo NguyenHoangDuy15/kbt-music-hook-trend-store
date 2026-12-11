@@ -17,7 +17,9 @@ public static class StatsEndpoints
     public record Overview(
         int Videos, int Sounds, int Authors, Dictionary<string, int> ActiveSeedsBySource,
         DateOnly? LatestWeek, int VideosLatestWeek, int HotSoundsLatestWeek,
-        SpendInfo ApifySpend, Ratios Ratios, LastRun[] LastRuns);
+        SpendInfo ApifySpend, Ratios Ratios, LastRun[] LastRuns, WeekStat[] Weeks);
+    /// <summary>1 điểm trên biểu đồ "video / tuần": video đã chấm, video sạch, số nhạc hot.</summary>
+    public record WeekStat(DateOnly Week, int Videos, int Eligible, int HotSounds);
     public record Recompute(DateOnly? Week, string ScoreJobId, string HotSoundsJobId, string SnowballJobId);
     public record RunDto(long Id, string Actor, string Trigger, string Status, DateTimeOffset StartedAt,
         DateTimeOffset? FinishedAt, int Items, decimal CostUsd, string? Error, string? RequestedBy, string? ApifyRunId);
@@ -42,6 +44,13 @@ public static class StatsEndpoints
             var last = await db.IngestRuns.GroupBy(r => r.Actor)
                 .Select(x => x.OrderByDescending(r => r.StartedAt).First()).ToListAsync(ct);
 
+            // 26 tuần gần nhất cho biểu đồ đường (tuần chưa có nhạc hot → 0)
+            var weekly = await db.VideoScores.GroupBy(s => s.Week)
+                .Select(x => new { Week = x.Key, N = x.Count(), E = x.Count(s => s.Eligible) })
+                .OrderByDescending(x => x.Week).Take(26).ToListAsync(ct);
+            var hotByWeek = await db.WeeklyHotSounds.GroupBy(h => h.Week)
+                .Select(x => new { Week = x.Key, N = x.Count() }).ToDictionaryAsync(x => x.Week, x => x.N, ct);
+
             double Ratio(int n) => videos == 0 ? 0 : Math.Round((double)n / videos, 4);
             return new Overview(
                 videos,
@@ -56,7 +65,9 @@ public static class StatsEndpoints
                            Ratio(await db.Videos.CountAsync(v => v.IsAd, ct)),
                            Ratio(await db.Videos.CountAsync(v => v.IsBranded, ct))),
                 last.Select(r => new LastRun(r.Actor ?? r.Source, r.StartedAt, r.Status.ToString(), r.ItemCount, r.CostUsd))
-                    .OrderByDescending(r => r.StartedAt).ToArray());
+                    .OrderByDescending(r => r.StartedAt).ToArray(),
+                weekly.OrderBy(x => x.Week)
+                    .Select(x => new WeekStat(x.Week, x.N, x.E, hotByWeek.GetValueOrDefault(x.Week))).ToArray());
         })
         .WithSummary("Tổng quan: số video/nhạc/seed, tuần mới nhất, chi phí Apify tháng này / $5, tỉ lệ ảnh/quảng cáo");
 
@@ -76,6 +87,7 @@ public static class StatsEndpoints
             var seeds = jobs.ContinueJobWith<SeedRefreshJob>(score, j => j.RunAsync(week, CancellationToken.None));
             return Results.Accepted($"/api/jobs/{score}", new Recompute(week, score, hot, seeds));
         })
+        .Produces<Recompute>(StatusCodes.Status202Accepted)
         .WithSummary("Tính lại điểm video, 150 nhạc hot, seed snowball của 1 tuần (mặc định tuần hiện tại) — miễn phí");
     }
 }

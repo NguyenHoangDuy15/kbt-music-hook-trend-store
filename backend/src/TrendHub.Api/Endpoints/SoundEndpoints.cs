@@ -26,6 +26,8 @@ public static class SoundEndpoints
     public record SoundDetail(SoundDto Sound, ChartPoint[] ChartHistory, HotWeek[] HotWeeks, SoundVideo[] TopVideos);
     public record RefreshAccepted(string JobId, string HotSoundsJobId, decimal EstimateUsd);
     public record Refused(string Reason, DateTimeOffset? NextAllowedAt);
+    /// <summary>Kết quả "xem trước" một nút tốn tiền: bấm được không, vì sao, khi nào bấm lại được, ước tính bao nhiêu.</summary>
+    public record ActionCheck(bool Allowed, string? Reason, DateTimeOffset? NextAllowedAt, decimal EstimateUsd);
 
     // Link mở bài trên TikTok: phần chữ trước id không quan trọng, TikTok tự chuyển đúng bài
     private static string TikTokUrl(string musicId) => $"https://www.tiktok.com/music/x-{musicId}";
@@ -91,30 +93,52 @@ public static class SoundEndpoints
                                .Take(20).ToArrayAsync(ct);
             return Results.Ok(new SoundDetail(ToDto(s), chart, hot, videos));
         })
+        .Produces<SoundDetail>()
+        .Produces(StatusCodes.Status404NotFound)
         .WithSummary("Chi tiết 1 bài: lịch sử hạng chart, các tuần lọt top hot, video dùng bài");
 
         // ---- Nút "Lấy thêm nhạc hot mới" ----
         // Kiểm tra ngân sách NGAY TẠI ĐÂY để trả lời người bấm liền (409 + lý do), không đợi job chạy mới biết.
         // Job vẫn tự kiểm tra lại lần nữa khi chạy (phòng 2 request chen nhau).
+        // Xem trước (KHÔNG chạy gì, không tốn tiền): frontend gọi khi mở trang để khóa nút + hiện "Chờ đến HH:mm"
+        // và chi phí ước tính TRƯỚC khi người dùng bấm.
+        g.MapGet("/refresh", async (IBudgetGuard budget, ISoundChartSource source, JobStorage storage, CancellationToken ct) =>
+            await CheckRefreshAsync(budget, source, storage, ct))
+        .WithSummary("Nút \"Lấy thêm nhạc hot mới\" bấm được không, chi phí ước tính bao nhiêu (không chạy gì)");
+
         g.MapPost("/refresh", async (IBudgetGuard budget, ISoundChartSource source, IBackgroundJobClient jobs,
             JobStorage storage, CancellationToken ct) =>
         {
-            if (HangfireJobs.IsPending<SoundChartJob>(storage, args => args.Length > 0 && Equals(args[0], IngestTrigger.Manual)))
-                return Results.Conflict(new Refused("Đang có một lần lấy nhạc chưa xong", null));
-
-            var estimate = source.EstimateCostUsd(onlyNew: true);
-            var decision = await budget.CheckAsync(BudgetBucket.ManualSounds, source.Actor, estimate, ct);
-            if (!decision.Allowed)
-                return Results.Conflict(new Refused(decision.Reason ?? "Không đủ ngân sách", decision.NextAllowedAt));
+            var check = await CheckRefreshAsync(budget, source, storage, ct);
+            if (!check.Allowed)
+                return Results.Conflict(new Refused(check.Reason ?? "Không đủ ngân sách", check.NextAllowedAt));
+            var estimate = check.EstimateUsd;
 
             var id = jobs.Enqueue<SoundChartJob>(j => j.RunAsync(IngestTrigger.Manual, true, "api", CancellationToken.None));
             // Có bài mới → tính lại 150 bài hot của tuần hiện tại
             var hotId = jobs.ContinueJobWith<WeeklyHotSoundJob>(id, j => j.RunAsync(null, CancellationToken.None));
+            // Bài mới có ảnh bìa với link sẽ hết hạn → chép luôn (miễn phí)
+            jobs.ContinueJobWith<CoverCopyJob>(id, j => j.RunAsync(CancellationToken.None), JobContinuationOptions.OnAnyFinishedState);
             return Results.Accepted($"/api/jobs/{id}", new RefreshAccepted(id, hotId, estimate));
         })
         .Produces<RefreshAccepted>(StatusCodes.Status202Accepted)
         .Produces<Refused>(StatusCodes.Status409Conflict)
         .WithSummary("Lấy thêm nhạc hot MỚI (chỉ bài chưa có). 409 nếu đang chờ 6h hoặc hết ngân sách nút bấm");
+    }
+
+    /// <summary>
+    /// Kiểm tra dùng chung cho GET (xem trước) và POST (bấm thật).
+    /// Kiểm tra ngân sách NGAY TẠI API để trả lời người bấm liền (409 + lý do), không đợi job chạy mới biết.
+    /// Job vẫn tự kiểm tra lại lần nữa khi chạy (phòng 2 request chen nhau).
+    /// </summary>
+    private static async Task<ActionCheck> CheckRefreshAsync(IBudgetGuard budget, ISoundChartSource source, JobStorage storage,
+        CancellationToken ct)
+    {
+        var estimate = source.EstimateCostUsd(onlyNew: true);
+        if (HangfireJobs.IsPending<SoundChartJob>(storage, args => args.Length > 0 && Equals(args[0], IngestTrigger.Manual)))
+            return new ActionCheck(false, "Đang có một lần lấy nhạc chưa xong", null, estimate);
+        var decision = await budget.CheckAsync(BudgetBucket.ManualSounds, source.Actor, estimate, ct);
+        return new ActionCheck(decision.Allowed, decision.Reason, decision.NextAllowedAt, estimate);
     }
 
     private static async Task<HotSoundList> LoadHotAsync(TrendHubDbContext db, DateOnly? week, CancellationToken ct)

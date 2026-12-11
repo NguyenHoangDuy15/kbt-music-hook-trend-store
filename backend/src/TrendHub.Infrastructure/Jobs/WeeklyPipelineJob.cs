@@ -8,12 +8,13 @@ namespace TrendHub.Infrastructure.Jobs;
 /// <summary>
 /// "Nhạc trưởng" chạy mỗi thứ 2: xếp các job thành CHUỖI bằng continuation của Hangfire
 /// (job sau chỉ chạy khi job trước thành công).
-/// Chuỗi: hashtag trend → nhạc → video → điểm → (150 nhạc hot, seed snowball).
+/// Chuỗi: hashtag trend → nhạc → video → (ảnh bìa | điểm → (150 nhạc hot, seed snowball)).
 ///   - Hashtag trend (Creative Center) thành seed TỪ KHÓA cho video.
 ///   - Chart nhạc thành seed NHẠC HOT cho video.
 ///   - Video chạy cuối vì cần cả hai loại seed mới nhất.
 ///   - Điểm chạy cả khi job video lỗi (OnAnyFinishedState): vẫn chấm được video đã có trong tuần.
 ///   - Nhạc hot và snowball cùng nối sau điểm, chạy song song (không phụ thuộc nhau).
+///   - Ảnh bìa (Bước 6) nối sau video, song song với điểm: link ảnh TikTok hết hạn sau vài ngày.
 /// Bước 7–8 sẽ nối thêm: → tải MP4 → phân tích hook → ...
 /// </summary>
 public sealed class WeeklyPipelineJob(IBackgroundJobClient jobs, ILogger<WeeklyPipelineJob> log)
@@ -39,10 +40,12 @@ public sealed class WeeklyPipelineJob(IBackgroundJobClient jobs, ILogger<WeeklyP
         // week = null → mỗi job tự tính "tuần hiện tại" LÚC CHẠY (giờ New York)
         var score = jobs.ContinueJobWith<ScoreJob>(videos, j => j.RunAsync(null, CancellationToken.None),
             JobContinuationOptions.OnAnyFinishedState);
+        var covers = jobs.ContinueJobWith<CoverCopyJob>(videos, j => j.RunAsync(CancellationToken.None),
+            JobContinuationOptions.OnAnyFinishedState);
         var hot = jobs.ContinueJobWith<WeeklyHotSoundJob>(score, j => j.RunAsync(null, CancellationToken.None));
         var seeds = jobs.ContinueJobWith<SeedRefreshJob>(score, j => j.RunAsync(null, CancellationToken.None));
         log.LogInformation(
-            "Đã xếp chuỗi hằng tuần: hashtag {Hashtags} → nhạc {Sounds} → video {Videos} → điểm {Score} → nhạc hot {Hot} + snowball {Seeds}",
-            hashtags, sounds, videos, score, hot, seeds);
+            "Đã xếp chuỗi hằng tuần: hashtag {Hashtags} → nhạc {Sounds} → video {Videos} → điểm {Score} → nhạc hot {Hot} + snowball {Seeds}; ảnh bìa {Covers}",
+            hashtags, sounds, videos, score, hot, seeds, covers);
     }
 }

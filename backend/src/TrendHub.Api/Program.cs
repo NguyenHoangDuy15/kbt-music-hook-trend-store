@@ -22,7 +22,11 @@ builder.Services.AddTrendHubPersistence(builder.Configuration);
 builder.Services.AddTrendHubIngestion(builder.Configuration);
 // Api chỉ là Hangfire CLIENT (đẩy job vào hàng đợi + xem dashboard), KHÔNG chạy job — Worker chạy.
 builder.Services.AddTrendHubHangfire(builder.Configuration);
-builder.Services.AddOpenApi();   // sinh tài liệu OpenAPI 3.1 từ chính code endpoint
+builder.Services.AddOpenApi();
+// Mặc định ASP.NET nhận cả số viết dạng chuỗi ("12") → OpenAPI ghi kiểu "number | string" và frontend phải xử lý cả 2.
+// Strict: số chỉ là số → type TypeScript sinh ra gọn, đúng (number).
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict);   // sinh tài liệu OpenAPI 3.1 từ chính code endpoint
 
 var app = builder.Build();
 
@@ -41,5 +45,6 @@ app.MapStatsEndpoints();
 app.MapVideoEndpoints();
 app.MapSoundEndpoints();
 app.MapHashtagEndpoints();
+app.MapMediaEndpoints();
 
 app.Run();

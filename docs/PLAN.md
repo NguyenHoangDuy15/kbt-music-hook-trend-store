@@ -548,4 +548,12 @@ Những bước cần người dùng tự làm (Claude hướng dẫn, không t�
 | 5 | Snowball: top 10% (≥ 30 video), hashtag ở ≥ 3 video, tối đa 10 seed, bỏ hashtag chung chung | Lần chạy thật: grinch, edit, christmas, gta6 |
 | 5 | Endpoint similar / hook / dictionary / heatmap / hooks map dời sang Bước 7–8 | Cần dữ liệu phân tích hook |
 | 5 | Thêm `POST /api/analytics/recompute`, `GET /api/runs` dùng cho vận hành | Tính lại điểm miễn phí khi đổi công thức |
+| 6 | Lint bằng **oxlint** (mặc định của template Vite 8) thay cho Biome | Ít cấu hình hơn, đủ luật React |
+| 6 | `openapi-typescript` chạy qua `pnpm dlx` với TypeScript 5.9 | TypeScript 7 (bản Go) không còn API JavaScript mà công cụ cần; dự án vẫn kiểm tra type bằng TS 7 |
+| 6 | `NumberHandling = Strict` cho JSON của API | Mặc định OpenAPI ghi số là `number \| string` |
+| 6 | Thêm `GET /api/sounds/refresh`, `GET /api/collect/check` (xem trước nút bấm) | Khóa nút + hiện chi phí ước tính trước khi bấm |
+| 6 | Ảnh bìa: chọn `videoDynamicCover` khi `videoCover` là HEIC; thu nhỏ JPEG 360px bằng SkiaSharp | Lần chạy thật: 422/433 ảnh bìa là HEIC, Chrome không xem được; đổi đuôi link → 403 |
+| 6 | Heatmap thứ × giờ làm ngay ở Bước 6 (`GET /api/videos/heatmap`) | Chỉ cần giờ đăng, không cần phân tích hook |
+| 6 | Nút "Lấy thêm video" nối thêm job chấm điểm + nhạc hot + ảnh bìa | Bảng video đọc từ điểm tuần → không chấm thì video mới không hiện |
+| 6 | Chưa làm Playwright, chưa có "tỉ lệ US" trên Tổng quan | Playwright để Bước 9; chưa có dữ liệu `us_confidence` |
 

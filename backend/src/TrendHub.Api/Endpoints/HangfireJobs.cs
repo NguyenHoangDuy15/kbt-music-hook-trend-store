@@ -5,14 +5,14 @@ using Hangfire.Storage.Monitoring;
 namespace TrendHub.Api.Endpoints;
 
 /// <summary>Đọc trạng thái job Hangfire (dùng cho nút bấm và GET /api/jobs/{id}).</summary>
-internal static class HangfireJobs
+public static class HangfireJobs
 {
     /// <summary>
     /// Có job kiểu <typeparamref name="TJob"/> đang CHỜ hoặc ĐANG CHẠY không.
     /// Vì sao cần: thời gian chờ 6h tính từ dòng ingest_run mà job ghi khi BẮT ĐẦU chạy. Bấm 2 lần liền trong
     /// vài giây đầu (job còn nằm trong hàng đợi) thì chưa có dòng đó → phải hỏi thẳng Hangfire.
     /// </summary>
-    public static bool IsPending<TJob>(JobStorage storage, Func<object?[], bool> argsMatch)
+    internal static bool IsPending<TJob>(JobStorage storage, Func<object?[], bool> argsMatch)
     {
         var api = storage.GetMonitoringApi();
         bool Match(Hangfire.Common.Job? job) =>
@@ -25,7 +25,7 @@ internal static class HangfireJobs
 
     public record JobStatus(string JobId, string? State, DateTime? CreatedAt, string? Method, object? Result, string? Error);
 
-    public static JobStatus? Get(JobStorage storage, string id)
+    internal static JobStatus? Get(JobStorage storage, string id)
     {
         JobDetailsDto? d = storage.GetMonitoringApi().JobDetails(id);
         if (d is null) return null;
