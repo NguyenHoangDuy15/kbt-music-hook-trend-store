@@ -92,6 +92,13 @@ select rank, music_id, sound_score, sources from analytics.weekly_hot_sound wher
 select value, rank, is_active from core.seed where source = 'Snowball';
 ```
 
+**Kết quả bấm nút thật (11/12/2026):**
+- Lần 1 trả `202 {jobId: 26, hotSoundsJobId: 27, estimateUsd: 0.10}`.
+- Lần 2 (bấm ngay sau) trả `409 "Đang có một lần lấy nhạc chưa xong"`.
+- Job 26 lấy 87 dòng chart, tốn **$0.078**. Job 27 tính lại 150 bài.
+- Bấm lần 3 sau khi job xong trả `409 "Đang trong thời gian chờ, bấm lại sau 12:12 UTC"`, kèm `nextAllowedAt`.
+- Chi phí tháng: $0.886 / trần $4.60.
+
 ## Lỗi hay gặp
 | Triệu chứng | Nguyên nhân | Cách sửa |
 |---|---|---|
