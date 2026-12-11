@@ -74,6 +74,11 @@ public class Video
     public string? Language { get; set; }
     public bool IsAd { get; set; }
     public bool IsPhoto { get; set; }                    // bài dạng ảnh/slideshow
+    /// <summary>
+    /// Có dấu hiệu nội dung thương mại/hợp tác thương hiệu (#ad, #sponsored, #xxxpartner, nhạc "Promoted Music").
+    /// Cần riêng vì cờ IsAd của vendor chỉ bắt quảng cáo trả tiền, không bắt video hợp tác (vd #jcppartner).
+    /// </summary>
+    public bool IsBranded { get; set; }
     public UsConfidence UsConfidence { get; set; }
     public string? CoverUrl { get; set; }
     public string? CoverKey { get; set; }
@@ -97,6 +102,8 @@ public class VideoSource
     public required string VideoId { get; set; }
     public required string Source { get; set; }          // vd "nextgensda"
     public long? SeedId { get; set; }
+    /// <summary>Kênh tìm ra video (feed/search/hashtag/sound) → đo kênh nào cho video tốt nhất.</summary>
+    public VideoChannel? Channel { get; set; }
     public long RunId { get; set; }
     public DateTimeOffset ObservedAt { get; set; }
 }

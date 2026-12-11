@@ -10,6 +10,7 @@ public enum BudgetBucket
     ManualSounds,    // nút "Lấy thêm nhạc hot mới"
     ManualVideos,    // nút "Lấy thêm video"
     Pilot,           // tuần chạy thử
+    WeeklySeeds,     // job hằng tuần lấy hashtag trend (Creative Center) làm seed tìm video
 }
 
 /// <summary>Cấu hình ngân sách (appsettings.json → "Budget:Apify").</summary>

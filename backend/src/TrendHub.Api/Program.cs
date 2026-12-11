@@ -23,5 +23,7 @@ app.MapHangfireDashboard("/hangfire", new DashboardOptions { DashboardTitle = "T
 
 app.MapHealthEndpoints();
 app.MapCatalogEndpoints();
+app.MapSeedEndpoints();
+app.MapIngestEndpoints();
 
 app.Run();

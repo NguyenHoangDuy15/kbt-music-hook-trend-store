@@ -1,0 +1,29 @@
+[
+  {
+    "dataType": "video", "id": "7700000000000000001", "url": "https://m.tiktok.com/v/7700000000000000001.html?u_code=x",
+    "desc": "holiday look #ChristmasOutfit #ootd", "createdAt": "2026-12-08T10:00:00Z", "createdTs": 1796724000,
+    "authorId": "6800000000000000001", "authorUniqueId": "creator_one", "authorNickname": "Creator One", "authorVerified": false,
+    "playCount": 120000, "diggCount": 9000, "commentCount": 120, "shareCount": 300, "collectCount": 800,
+    "musicId": "7211105586333632514", "musicTitle": "Beauty School Dropout", "videoDuration": 18.4,
+    "videoCover": "https://example.invalid/cover1.jpg", "hashtags": ["ChristmasOutfit", "ootd", "christmasoutfit"],
+    "isAd": false, "discoveredBy": "search", "searchQuery": "christmas outfit", "hashtag": null, "sound": null
+  },
+  {
+    "dataType": "video", "id": "7700000000000000002", "desc": "@JCPenney all day #jcppartner",
+    "createdAt": "2026-12-01T12:00:00Z", "authorId": "6800000000000000002", "authorUniqueId": "creator_two",
+    "playCount": "18217379", "diggCount": 34133, "musicId": "7707952136801340173", "musicTitle": "Promoted Music",
+    "videoDuration": 56.8, "hashtags": ["jcppartner"], "isAd": false, "discoveredBy": "search", "searchQuery": "christmas outfit"
+  },
+  {
+    "dataType": "video", "id": "7700000000000000003", "createdTs": 1796900000, "authorId": "6800000000000000003",
+    "playCount": 2154, "musicId": "7600000000000000009", "musicTitle": "Happy Elmo", "videoDuration": null,
+    "hashtags": [], "isAd": false, "discoveredBy": "feed", "source": "mobile-protobuf"
+  },
+  {
+    "dataType": "video", "id": "7700000000000000004", "createdAt": "2025-01-13T21:23:18Z", "authorId": "6800000000000000004",
+    "playCount": 500, "musicId": "7211105586333632514", "videoDuration": 0, "hashtags": ["#Grease"],
+    "isAd": true, "discoveredBy": "sound", "sound": "Beauty School Dropout - From Grease"
+  },
+  { "dataType": "sound", "id": "7211105586333632514", "title": "Beauty School Dropout", "commerce": true },
+  { "dataType": "video", "desc": "thiếu id → không map được" }
+]

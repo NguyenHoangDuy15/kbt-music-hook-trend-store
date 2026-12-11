@@ -8,7 +8,11 @@ namespace TrendHub.Infrastructure.Jobs;
 /// <summary>
 /// "Nhạc trưởng" chạy mỗi thứ 2: xếp các job thành CHUỖI bằng continuation của Hangfire
 /// (job sau chỉ chạy khi job trước thành công).
-/// Bước 3: chỉ có lấy nhạc. Bước 4–8 sẽ nối thêm: → SeedRefresh → VideoCollect → Score → HotSound → ...
+/// Bước 4: hashtag trend → nhạc → video.
+///   - Hashtag trend (Creative Center) thành seed TỪ KHÓA cho video.
+///   - Chart nhạc thành seed NHẠC HOT cho video.
+///   - Video chạy cuối vì cần cả hai loại seed mới nhất.
+/// Bước 5–8 sẽ nối thêm: → Score → HotSound → ...
 /// </summary>
 public sealed class WeeklyPipelineJob(IBackgroundJobClient jobs, ILogger<WeeklyPipelineJob> log)
 {
@@ -20,11 +24,18 @@ public sealed class WeeklyPipelineJob(IBackgroundJobClient jobs, ILogger<WeeklyP
     [DisplayName("Chuỗi hằng tuần")]
     public void Run()
     {
-        var sounds = jobs.Enqueue<SoundChartJob>(j =>
-            j.RunAsync(IngestTrigger.Weekly, false, "schedule", CancellationToken.None));
-        // Bước 4 sẽ thêm, ví dụ:
-        // var seeds  = jobs.ContinueJobWith<SeedRefreshJob>(sounds, j => j.RunAsync(CancellationToken.None));
-        // var videos = jobs.ContinueJobWith<VideoCollectJob>(seeds, j => j.RunAsync(...));
-        log.LogInformation("Đã xếp chuỗi hằng tuần, job đầu tiên: {JobId}", sounds);
+        var hashtags = jobs.Enqueue<HashtagTrendJob>(j =>
+            j.RunAsync(IngestTrigger.Weekly, "schedule", CancellationToken.None));
+        // OnAnyFinishedState: lấy hashtag LỖI cũng không chặn cả tuần — job video vẫn chạy với seed tuần trước.
+        var sounds = jobs.ContinueJobWith<SoundChartJob>(hashtags, j =>
+            j.RunAsync(IngestTrigger.Weekly, false, "schedule", CancellationToken.None),
+            JobContinuationOptions.OnAnyFinishedState);
+        // ContinueJobWith: job video CHỈ chạy khi job nhạc thành công (job nhạc bị Skipped vì ngân sách
+        // vẫn tính là thành công → video vẫn chạy, dùng nhạc hot của lần trước).
+        var videos = jobs.ContinueJobWith<VideoCollectJob>(sounds, j =>
+            j.RunWeeklyAsync(IngestTrigger.Weekly, "schedule", CancellationToken.None));
+        // Bước 5 sẽ thêm: var score = jobs.ContinueJobWith<ScoreJob>(videos, ...);
+        log.LogInformation("Đã xếp chuỗi hằng tuần: hashtag {Hashtags} → nhạc {Sounds} → video {Videos}",
+            hashtags, sounds, videos);
     }
 }

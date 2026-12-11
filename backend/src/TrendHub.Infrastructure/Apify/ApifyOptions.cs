@@ -12,6 +12,77 @@ public sealed class ApifyOptions
     public int RunTimeoutMinutes { get; set; } = 20;
 
     public SoundActorOptions SoundActor { get; set; } = new();
+    public VideoActorOptions VideoActor { get; set; } = new();
+    public HashtagActorOptions HashtagActor { get; set; } = new();
+}
+
+/// <summary>
+/// Cấu hình actor hashtag trend (mặc định khadinakbar/tiktok-trending-hashtags-scraper).
+/// Chạy ĐẦU chuỗi hằng tuần: hashtag trend → seed → job video tìm theo seed.
+/// </summary>
+public sealed class HashtagActorOptions
+{
+    public string ActorId { get; set; } = "khadinakbar~tiktok-trending-hashtags-scraper";
+    /// <summary>Giá gói FREE: $0.002 / hashtag = $2 / 1,000 (tab Pricing).</summary>
+    public decimal PricePer1000Usd { get; set; } = 2.00m;
+    public decimal StartFeeUsd { get; set; } = 0.01m;
+    /// <summary>Trần chi phí tối thiểu gửi cho Apify (tránh run bị cắt khi ước tính quá sát).</summary>
+    public decimal MinChargeCapUsd { get; set; } = 0.10m;
+    public string Country { get; set; } = "US";
+    /// <summary>Khung thời gian trend: 7 | 30 | 90 ngày.</summary>
+    public int PeriodDays { get; set; } = 7;
+    /// <summary>Số hashtag lấy mỗi tuần. Planner chỉ dùng VideoActor.KeywordSeeds (20) cái tốt nhất.</summary>
+    public int MaxHashtags { get; set; } = 30;
+    /// <summary>
+    /// Đã lấy thành công trong vòng N giờ thì BỎ QUA (không tốn tiền): bảng 7 ngày gần như không đổi
+    /// trong vài ngày, và chạy lại chuỗi (vd kiểm tra, bấm tay) không nên trả tiền hashtag lần 2.
+    /// </summary>
+    public double RefreshMinHours { get; set; } = 144;   // 6 ngày
+}
+
+/// <summary>
+/// Cấu hình actor video (mặc định nextgensda/tiktok-scraper). Đây là số TỐI ĐA xin actor
+/// (maxItems ≈ 3,110 dòng); actor thường trả ít hơn nhiều. Lần chạy thật 11/12/2026: 844 dòng, $0.15:
+///   từ khóa 20 seed → 285 video (đều trong 7 ngày) · nhạc hot 10 bài → 551 (chỉ 71 trong 14 ngày) ·
+///   feed For You → 8. Xem docs/guide/04-video.md mục "Kết quả chạy thật".
+/// Hashtag feed KHÔNG dùng mặc định: actor trả "top mọi thời đại" của hashtag (video 2020–2025),
+/// chỉ hashtag theo mùa/sự kiện mới có video mới → đặt vào <see cref="SeasonalHashtags"/> khi cần.
+/// </summary>
+public sealed class VideoActorOptions
+{
+    public string ActorId { get; set; } = "nextgensda~tiktok-scraper";
+    /// <summary>Giá 1 dòng video (tab Pricing): $0.18 / 1,000.</summary>
+    public decimal PricePer1000Usd { get; set; } = 0.18m;
+    /// <summary>Phí khởi chạy + làm tròn cho mỗi run.</summary>
+    public decimal StartFeeUsd { get; set; } = 0.01m;
+    /// <summary>Apify từ chối maxTotalChargeUsd thấp hơn mức này với actor này (lỗi thật khi chạy mẫu).</summary>
+    public decimal MinChargeCapUsd { get; set; } = 0.50m;
+    public string Region { get; set; } = "US";
+    /// <summary>Bộ lọc ngày của TikTok — CHỈ áp cho tìm từ khóa (feed/sound/hashtag không lọc).</summary>
+    public int PostedWithinDays { get; set; } = 7;
+    /// <summary>Lọc lại trong code cho MỌI kênh: video cũ hơn số ngày này không vào core (raw vẫn giữ).</summary>
+    public int KeepMaxAgeDays { get; set; } = 14;
+    /// <summary>"relevance" | "likes" | "latest" (actor không có "popular").</summary>
+    public string SortBy { get; set; } = "likes";
+    /// <summary>Số truy vấn phụ mỗi từ khóa (theo hashtag hay đi kèm) → giúp đạt đủ ItemsPerSearch.</summary>
+    public int SearchVariants { get; set; } = 1;
+
+    public int KeywordSeeds { get; set; } = 20;
+    public int ItemsPerSearch { get; set; } = 80;
+    public int FeedItems { get; set; } = 600;
+    public int HotSounds { get; set; } = 10;
+    public int ItemsPerSound { get; set; } = 90;
+    /// <summary>Hashtag theo mùa/sự kiện (vd "christmas"). Mặc định TRỐNG — xem ghi chú class.</summary>
+    public string[] SeasonalHashtags { get; set; } = [];
+
+    /// <summary>
+    /// Chờ run video tối đa bao lâu (phút). Run ~3,100 video mất hơn 20 phút (lần chạy thật 11/12/2026),
+    /// nên KHÔNG dùng RunTimeoutMinutes chung (20) như actor nhạc/hashtag.
+    /// </summary>
+    public int RunTimeoutMinutes { get; set; } = 90;
+
+    /// <summary>Nút "Lấy thêm video" (Bước 5): số video cho 1 seed.</summary>
+    public int ManualItems { get; set; } = 100;
 }
 
 /// <summary>Cấu hình actor nhạc (mặc định khadinakbar/tiktok-sound-scraper).</summary>

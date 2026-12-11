@@ -48,3 +48,6 @@ models/*.bin
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# ---- Dữ liệu mẫu chạy thật từ actor (có tên/tiểu sử creator thật) ----
+docs/samples/

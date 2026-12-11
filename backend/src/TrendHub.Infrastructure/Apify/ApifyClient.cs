@@ -60,10 +60,16 @@ public sealed class ApifyClient(HttpClient http, IOptions<ApifyOptions> options,
         return run;
     }
 
-    /// <summary>Long-poll đến khi run kết thúc, rồi đọc lại 1 lần để có chi phí cuối cùng.</summary>
-    public async Task<ApifyRun> WaitForFinishAsync(string runId, CancellationToken ct, TimeSpan? settleDelay = null)
+    /// <summary>
+    /// Long-poll đến khi run kết thúc, rồi đọc lại 1 lần để có chi phí cuối cùng.
+    /// <paramref name="timeout"/>: chờ tối đa bao lâu (mặc định Apify:RunTimeoutMinutes). Hết giờ chỉ là
+    /// TA thôi chờ — run trên Apify vẫn chạy tiếp và vẫn tính tiền, nên phải lưu run id để nhập lại sau.
+    /// </summary>
+    public async Task<ApifyRun> WaitForFinishAsync(string runId, CancellationToken ct, TimeSpan? settleDelay = null,
+        TimeSpan? timeout = null)
     {
-        var deadline = DateTimeOffset.UtcNow.AddMinutes(options.Value.RunTimeoutMinutes);
+        var limit = timeout ?? TimeSpan.FromMinutes(options.Value.RunTimeoutMinutes);
+        var deadline = DateTimeOffset.UtcNow.Add(limit);
         ApifyRun run;
         do
         {
@@ -74,7 +80,7 @@ public sealed class ApifyClient(HttpClient http, IOptions<ApifyOptions> options,
         } while (DateTimeOffset.UtcNow < deadline);
 
         if (!run.IsTerminal)
-            throw new ApifyException($"Run {runId} chưa xong sau {options.Value.RunTimeoutMinutes} phút (status {run.Status})");
+            throw new ApifyException($"Run {runId} chưa xong sau {limit.TotalMinutes:0} phút (status {run.Status})");
 
         // Tài liệu Apify: chi phí ngay khi vừa xong có thể là số tạm → đợi ~10s rồi đọc lại.
         await Task.Delay(settleDelay ?? TimeSpan.FromSeconds(10), ct);

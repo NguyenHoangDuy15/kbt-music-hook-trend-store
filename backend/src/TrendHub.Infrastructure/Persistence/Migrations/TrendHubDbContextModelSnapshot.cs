@@ -667,6 +667,10 @@ namespace TrendHub.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_ad");
 
+                    b.Property<bool>("IsBranded")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_branded");
+
                     b.Property<bool>("IsPhoto")
                         .HasColumnType("boolean")
                         .HasColumnName("is_photo");
@@ -795,6 +799,10 @@ namespace TrendHub.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Channel")
+                        .HasColumnType("text")
+                        .HasColumnName("channel");
 
                     b.Property<DateTimeOffset>("ObservedAt")
                         .HasColumnType("timestamp with time zone")

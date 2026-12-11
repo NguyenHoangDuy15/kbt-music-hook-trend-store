@@ -180,7 +180,7 @@ Xếp theo `sound_score` rồi lấy **top 150** vào `weekly_hot_sound`. Bài n
 - Dùng để (1) so tỉ lệ US và chất lượng hook với nextgensda, (2) lấy seed ban đầu từ bản ghi `TRENDS`. **Tắt sau 21/12.**
 
 ### 3.5 Seed (hashtag/từ khóa) khi không có Discovery API
-1. **Seed khởi động thủ công, miễn phí:** mở TikTok Creative Center, hashtag trend: https://ads.tiktok.com/business/creativecenter/inspiration/popular/hashtag/pc/en. Chọn Country = United States, Last 7 days, chép top 30 vào `seeds.csv` (`kind,value,source,rank`), rồi gọi `POST /api/seeds/import`. Làm lại khoảng 1 lần/tuần, mất ~5 phút.
+1. **Hashtag trend Creative Center, TỰ ĐỘNG (từ Bước 4):** `HashtagTrendJob` gọi actor `khadinakbar~tiktok-trending-hashtags-scraper` (`fullRankings=true`, US, 7 ngày, 30 hashtag, ~$0.06/tuần), chạy đầu chuỗi hằng tuần → `seed` (Source=CreativeCenter). Trang gốc: https://ads.tiktok.com/business/creativecenter/inspiration/popular/hashtag/pc/en. Nhập tay (`POST /api/seeds/import`) vẫn dùng được để THÊM chủ đề riêng; seed tay luôn ưu tiên.
 2. **Seed từ bản ghi `TRENDS`** của benthepythondev (chỉ trong tuần thử).
 3. **Seed tự sinh (snowball)** mỗi tuần: hashtag xuất hiện nhiều nhất trong 10% video điểm cao nhất, cộng hashtag có số video tăng nhanh tuần này so với tuần trước.
 4. **Seed từ nhạc:** top 10 bài của `weekly_hot_sound` → input `sounds` của nextgensda.
@@ -273,9 +273,10 @@ Gồm 3 schema. Tên bảng dạng snake_case (`EFCore.NamingConventions`).
 
 | # | Job | Làm gì |
 |---|---|---|
+| 0 | `HashtagTrendJob` | Creative Center top 30 hashtag US 7 ngày → `seed` (bỏ qua nếu đã lấy trong 6 ngày) |
 | 1 | `SoundChartJob` | khadinakbar run hằng tuần → `sound`, `sound_chart_entry` |
-| 2 | `SeedRefreshJob` | Gộp seed thủ công, snowball và top 10 sound → chọn ~20 hashtag/từ khóa + 10 sound |
-| 3 | `VideoCollectJob` | nextgensda (2 run: theo seed và theo sound) → raw → chuẩn hóa → COPY + upsert, lọc trùng → `video_source`, `video_snapshot` |
+| 2 | `SeedRefreshJob` | (Bước 5) snowball: hashtag của video điểm cao → seed. Việc chọn ~20 seed + 10 sound hiện do `VideoCollectPlanner` làm |
+| 3 | `VideoCollectJob` | nextgensda (1 run gộp mọi kênh) → raw → chuẩn hóa → upsert theo lô, lọc trùng → `video_source`, `video_snapshot` |
 | 4 | `CoverCopyJob` | Chép ảnh bìa về MinIO ngay, trước khi link `x-expires` hết hạn |
 | 5 | `ScoreJob` | `REFRESH MATERIALIZED VIEW CONCURRENTLY …` |
 | 6 | `WeeklyHotSoundJob` | Chart + bài mới từ nút bấm + sound từ kho video → **top 150** vào `weekly_hot_sound` |
@@ -425,7 +426,7 @@ Nút bị vô hiệu kèm tooltip "Chờ đến HH:mm" khi API trả `409`. Vite
 ### Bước 8: Từ điển style
 1. `cluster.py`: embed `hook_text + template` → UMAP (2D để vẽ, ~10D để gom cụm) → HDBSCAN → `hook_cluster`.
 2. `DictionaryJob`: gửi mỗi cụm (10 ví dụ + số liệu) cho Sonnet → `name`, `definition_vi`, `template [..]`, do/don't.
-3. Ghép nhạc gợi ý từ `weekly_hot_sound` dùng nhiều trong cụm, **ưu tiên `is_commerce_music`**.
+3. Ghép nhạc gợi ý từ `weekly_hot_sound` dùng nhiều trong cụm, **ưu tiên `has_commerce_right`** (xem mục 7).
 4. `GET /api/dictionary/export?format=json|md`.
 
 ✅ `/dictionary` có ≥15 mục, mỗi mục ≥3 ví dụ xem được.
@@ -456,7 +457,7 @@ Nút bị vô hiệu kèm tooltip "Chờ đến HH:mm" khi API trả `409`. Vite
 ## 7. Pháp lý: những gì thiết kế đã tính tới
 - Điều khoản TikTok US (15/7/2026) cấm trích xuất tự động khi chưa có chấp thuận bằng văn bản. Mọi actor Apify đều là scraping, tức vùng xám. Trách nhiệm tuân thủ được vendor đẩy về khách hàng. **Cần cố vấn pháp lý xem lại trước khi dùng cho thương mại.**
 - MP4, khung hình, transcript chỉ để **phân tích nội bộ**, tự xóa sau 30 ngày. Giao diện xem video qua **Embed Player chính thức**.
-- Nhạc: từ điển chỉ *gợi ý tên bài*, ưu tiên `is_commerce_music`. Khi làm video thương mại, chọn bài trong app (thư viện CML). Không ghép file audio đã tải vào video. Original sound không có giấy phép thương mại.
+- Nhạc: từ điển chỉ *gợi ý tên bài*, ưu tiên `has_commerce_right`. **Lưu ý từ dữ liệu thật (11/12/2026):** `is_commerce_music=true` có ở cả Mariah Carey, Kanye West và Travis Scott. Vì vậy nhiều khả năng cờ này chỉ nghĩa là "bản thu âm thương mại có bản quyền", **không** phải "được phép dùng cho quảng cáo". Cờ đáng tin hơn là `has_commerce_right` (8/87 bài, chủ yếu của nghệ sĩ nhỏ). Cả hai cờ đều chưa được xác minh: phải tìm lại bài trong thư viện CML trước khi dùng. Khi làm video thương mại, chọn bài trong app (thư viện CML). Không ghép file audio đã tải vào video. Original sound không có giấy phép thương mại.
 - Không nối tài khoản TikTok của công ty vào scraper. **Không mở nhiều tài khoản Apify để cộng dồn $5 miễn phí** (vi phạm điều khoản).
 
 ## 8. File quan trọng
@@ -524,4 +525,19 @@ Những bước cần người dùng tự làm (Claude hướng dẫn, không t�
 | 3 | Đường dẫn Apify `/v2/actors/{user~actor}/runs` + `maxTotalChargeUsd` | Theo tài liệu API v2; trần chi phí phía Apify là lớp bảo vệ thứ 2 |
 | 3 | Bỏ `ReserveForWeeklyUsd` | Trần riêng của nút bấm ($0.5 + $0.25) đã ngầm giữ phần cho job tuần |
 | 3 | Ghim Newtonsoft.Json 13.0.4 | Hangfire kéo 11.0.1 có lỗ hổng High (GHSA-5crp-9r3c-p9vr) |
+| 3 | Gửi `maxSounds` + **1 run mỗi chart** (Top 50, Viral 50) | Mặc định actor 25 bài; trong 1 run actor bỏ trùng bài giữa 2 chart → mất hạng Viral 50 của 13 bài |
+| 3 | Giá chart thật ≈ $0.0009/dòng (~$0.09/tuần) | Vẫn ước tính $3/1,000 cho BudgetGuard để dư an toàn |
+| 4 | Hashtag **tìm như từ khóa**, không dùng feed hashtag | Feed hashtag của nextgensda là "top mọi thời đại" (#fyp: video 2022, #outfit: 2020) |
+| 4 | Chia video: ~50% từ khóa · ~20% feed For You US (`feedItems`) · ~30% nhạc hot | Thay 70% hashtag / 30% sound; `feedItems` có trong input schema thật |
+| 4 | `sortBy` = `likes` (không có `popular`); `maxItemsPerSearch` / `maxItemsPerSound` | Theo input schema thật của actor |
+| 4 | Lọc ngày trong code (`KeepMaxAgeDays` = 14) | `postedWithinDays` chỉ áp cho tìm từ khóa |
+| 4 | Thêm cờ `video.is_branded`, cột `video_source.channel` | `isAd` không bắt video hợp tác (#jcppartner); đo kênh nào cho video tốt |
+| 4 | Trần Apify tối thiểu $0.50/run với nextgensda | Lỗi thật khi chạy mẫu; chi phí thật giới hạn bằng `maxItems` |
+| 4 | Upsert bằng EF theo lô 1,000 id thay vì COPY + tmp table | ~3,100 video/tuần: EF đủ nhanh, code đơn giản hơn; chuyển COPY khi lên hàng chục nghìn/tuần |
+| 4 | `SeedRefreshJob` (snowball) và `CoverCopyJob` dời sang Bước 5 / 6 | Snowball cần điểm video (Bước 5); ảnh bìa chỉ cần khi có frontend (Bước 6) |
+| 4 | Thêm `HashtagTrendJob` (khadinakbar trending hashtags, `fullRankings`) đầu chuỗi, nối bằng `OnAnyFinishedState` | Thay việc chép tay Creative Center mỗi tuần; ~$0.06/tuần; lỗi không chặn job video |
+| 4 | Seed hashtag xếp rising → peaking → fading; bỏ `is_promoted` và hashtag thương mại (`tiktokshop*`) | Bắt trend sớm; #tiktokshopholidayhaul đứng hạng 1 bảng thật 11/12 |
+| 4 | Video: `StartAsync` lưu `apify_run_id` trước khi chờ; chờ tối đa 90 phút; `POST /api/ingest/videos/import` nhập lại run | Lần chạy thật: Worker treo khi chờ, run Apify vẫn xong và tính tiền |
+| 4 | Job video gặp `ingest_run` "Running" có `apify_run_id` → nối lại, không mở run mới | Hangfire tự chạy lại job dở khi Worker khởi động lại (`AutomaticRetry(0)` không chặn) → đã tốn 1 run $0.14 ngoài kế hoạch |
+| 4 | Số thật tuần đầu: 844 dòng/run, giữ 359 (từ khóa 285 · nhạc 71/551 · feed 3/8), $0.15/run | Ước tính $0.57 dựa trên số xin tối đa; feed và nhạc cần chỉnh ở Bước 5 |
 

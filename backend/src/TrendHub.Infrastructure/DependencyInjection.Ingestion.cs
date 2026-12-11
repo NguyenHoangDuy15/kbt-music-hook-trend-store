@@ -6,7 +6,9 @@ using Microsoft.Extensions.Http.Resilience;
 using TrendHub.Application.Budget;
 using TrendHub.Application.Ingestion;
 using TrendHub.Infrastructure.Apify;
+using TrendHub.Infrastructure.Apify.Hashtags;
 using TrendHub.Infrastructure.Apify.Sounds;
+using TrendHub.Infrastructure.Apify.Videos;
 using TrendHub.Infrastructure.Budget;
 using TrendHub.Infrastructure.Ingestion;
 using TrendHub.Infrastructure.Jobs;
@@ -41,6 +43,13 @@ public static class DependencyInjectionIngestion
         services.AddScoped<IBudgetGuard, BudgetGuard>();
         services.AddScoped<SoundChartIngestionService>();
         services.AddScoped<SoundChartJob>();
+        services.AddScoped<IVideoSource, NextgensdaVideoSource>();
+        services.AddScoped<VideoCollectPlanner>();
+        services.AddScoped<VideoIngestionService>();
+        services.AddScoped<VideoCollectJob>();
+        services.AddScoped<ISeedSource, KhadinakbarHashtagSource>();
+        services.AddScoped<HashtagTrendIngestionService>();
+        services.AddScoped<HashtagTrendJob>();
         services.AddScoped<WeeklyPipelineJob>();
         return services;
     }

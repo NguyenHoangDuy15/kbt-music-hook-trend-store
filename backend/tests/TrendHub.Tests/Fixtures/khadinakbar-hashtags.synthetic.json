@@ -1,0 +1,9 @@
+[
+  {"hashtag_name": "spotifywrapped", "rank": 1, "trend_stage": "fading", "post_count": 432010, "video_views": 878429734, "is_promoted": null, "industry_name": "All Industries", "hashtag_industries": ["Entertainment"]},
+  {"hashtag_name": "#LunchInMyCity", "rank": 2, "trend_stage": "peaking", "post_count": "571865", "video_views": 574401780, "is_promoted": false, "hashtag_industries": []},
+  {"hashtagName": "iworeatie", "rank": "3", "trendStage": "Rising", "postCount": 21685},
+  {"hashtag_name": "nikeambassador", "rank": 4, "trend_stage": "rising"},
+  {"hashtag_name": "bigsale", "rank": 5, "trend_stage": "rising", "is_promoted": true},
+  {"rank": 6, "trend_stage": "rising"},
+  {"hashtag_name": "#", "rank": 7}
+]
