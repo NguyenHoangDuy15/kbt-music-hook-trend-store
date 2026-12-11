@@ -25,6 +25,14 @@ public sealed class SoundActorOptions
     public int ExpectedRowsFull { get; set; } = 100;
     /// <summary>Số dòng dự kiến khi chỉ lấy bài mới (ước lượng thận trọng).</summary>
     public int ExpectedRowsOnlyNew { get; set; } = 30;
-    public string[] Charts { get; set; } = ["top50", "viral50"];
+    /// <summary>
+    /// Các chart cần lấy. Mặc định để TRỐNG: binder cấu hình của .NET NỐI mảng trong appsettings
+    /// vào giá trị khởi tạo, chứ không thay thế (["top50","viral50"] + appsettings → 4 phần tử trùng,
+    /// Apify trả 400). Dùng <see cref="EffectiveCharts"/> khi gửi đi.
+    /// </summary>
+    public string[] Charts { get; set; } = [];
+    public static readonly string[] DefaultCharts = ["top50", "viral50"];
+    /// <summary>Charts đã bỏ trùng; nếu cấu hình không có thì dùng <see cref="DefaultCharts"/>.</summary>
+    public string[] EffectiveCharts => Charts.Length == 0 ? DefaultCharts : Charts.Distinct().ToArray();
     public string Region { get; set; } = "US";
 }

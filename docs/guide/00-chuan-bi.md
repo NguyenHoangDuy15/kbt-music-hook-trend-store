@@ -41,12 +41,20 @@ Riêng `.env.example` thì **được** commit: file này chỉ liệt kê tên 
 | ffmpeg | Cắt 3s hook, tách khung hình và audio | `brew install ffmpeg` | `ffmpeg -version` |
 | uv | Quản lý Python cho job gom cụm | `brew install uv` | `uv --version` |
 
-**Để lệnh `dotnet` dùng được trong mọi terminal**, tự thêm 3 dòng này vào cuối `~/.zshrc`, rồi mở terminal mới:
+**Để lệnh `dotnet` dùng được trong mọi terminal**, dán nguyên khối này vào Terminal **một lần**. Khối lệnh sẽ ghi thêm 3 dòng vào cuối `~/.zshrc`, rồi nạp lại file đó:
 ```bash
+cat >> ~/.zshrc <<'EOF'
+
+# .NET SDK (cài bằng dotnet-install.sh)
 export DOTNET_ROOT="$HOME/.dotnet"
 export PATH="$DOTNET_ROOT:$DOTNET_ROOT/tools:$PATH"
+setopt interactivecomments
+EOF
+source ~/.zshrc
 ```
-Tại sao cần: script `dotnet-install.sh` cài vào thư mục riêng của user, không tự thêm vào PATH như bản cài `.pkg`. Lợi ích là không cần quyền admin, và gỡ đi chỉ cần xóa `~/.dotnet`.
+Tại sao cần:
+- Script `dotnet-install.sh` cài vào thư mục riêng của user, không tự thêm vào PATH như bản cài `.pkg`. Lợi ích là không cần quyền admin, và gỡ đi chỉ cần xóa `~/.dotnet`.
+- `setopt interactivecomments`: mặc định zsh **không** coi `# ...` là chú thích khi bạn gõ lệnh trực tiếp. Phần sau dấu `#` vì thế bị truyền vào lệnh như tham số bình thường. Ví dụ `export PATH=... # thêm vào ~/.zshrc` sẽ báo lỗi `export: not valid in this context: /Users/<bạn>/.zshrc`. Bật tuỳ chọn này thì các chú thích cuối dòng trong hướng dẫn dán vào sẽ chạy đúng.
 
 **Không cài `psql` riêng.** Ta sẽ dùng `docker compose exec postgres psql …`, tức `psql` có sẵn bên trong container.
 

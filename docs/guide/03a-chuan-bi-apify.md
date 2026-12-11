@@ -18,15 +18,19 @@
    - nếu lỡ lộ, bấm **Regenerate** ở cùng trang để tạo token mới, token cũ mất hiệu lực ngay.
 
 ## 3. Nạp token vào user-secrets (ngoài repo)
-Mở Terminal và chạy từng dòng. Dòng `read` sẽ chờ bạn dán token; khi dán, token **không hiện** lên màn hình và **không** bị lưu vào lịch sử zsh:
-```bash
-cd ~/Downloads/collect-music-hook-trend/backend
-export DOTNET_ROOT="$HOME/.dotnet"; export PATH="$DOTNET_ROOT:$PATH"   # nếu chưa thêm vào ~/.zshrc
-read -rs "APIFY_TOKEN?Dán Apify token rồi Enter: "; echo
-[ -n "$APIFY_TOKEN" ] && dotnet user-secrets set "Apify:Token" "$APIFY_TOKEN" --id trendhub-local || echo "Token rỗng, chạy lại dòng read"
-unset APIFY_TOKEN
-```
-> **Gặp lỗi `Missing parameter value for 'value'`?** Nghĩa là `user-secrets set` nhận key nhưng giá trị rỗng: lệnh bị ngắt dòng khi dán, biến chưa được gán, hoặc quên thay chỗ token. Chạy lại ba dòng `read` / `dotnet user-secrets set` / `unset` ở trên.
+Cần làm xong phần `~/.zshrc` ở Bước 0 trước (để lệnh `dotnet` chạy được).
+
+**Không bao giờ gõ hoặc dán token vào Terminal hay vào khung chat.** Script dưới đây lấy token thẳng từ clipboard bằng `pbpaste`, nên token không hiện trên màn hình và không bị lưu vào lịch sử zsh.
+
+1. Chạy script (copy câu lệnh này để dán cũng được):
+   ```bash
+   cd ~/Downloads/collect-music-hook-trend && ./scripts/set-apify-token.sh
+   ```
+2. Khi script dừng lại và báo `Copy xong thì quay lại đây nhấn Enter...`, mở Apify **Settings → API & Integrations** và bấm nút copy cạnh token.
+3. Quay lại Terminal và nhấn Enter. Script sẽ kiểm tra token có bắt đầu bằng `apify_api_` không, lưu vào user-secrets, rồi xoá clipboard.
+
+> **Tại sao phải để script chờ?** Nếu bạn copy token trước rồi mới copy câu lệnh để dán vào Terminal, thì câu lệnh sẽ ghi đè lên token trong clipboard.
+
 Kiểm tra mà **không** in token ra màn hình:
 ```bash
 dotnet user-secrets list --id trendhub-local | grep -c '^Apify:Token'   # in ra 1 là đã có
