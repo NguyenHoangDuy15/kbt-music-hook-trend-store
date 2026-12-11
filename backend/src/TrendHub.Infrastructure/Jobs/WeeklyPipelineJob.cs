@@ -15,7 +15,8 @@ namespace TrendHub.Infrastructure.Jobs;
 ///   - Điểm chạy cả khi job video lỗi (OnAnyFinishedState): vẫn chấm được video đã có trong tuần.
 ///   - Nhạc hot và snowball cùng nối sau điểm, chạy song song (không phụ thuộc nhau).
 ///   - Ảnh bìa (Bước 6) nối sau video, song song với điểm: link ảnh TikTok hết hạn sau vài ngày.
-/// Bước 7–8 sẽ nối thêm: → tải MP4 → phân tích hook → ...
+///   - Bước 7: điểm → tải MP4 top 10% (cần hạng tuần) → ffmpeg + Whisper → AI phân loại hook (nếu đã cắm).
+///     Tải ngay sau điểm vì link MP4 hết hạn nhanh.
 /// </summary>
 public sealed class WeeklyPipelineJob(IBackgroundJobClient jobs, ILogger<WeeklyPipelineJob> log)
 {
@@ -44,8 +45,9 @@ public sealed class WeeklyPipelineJob(IBackgroundJobClient jobs, ILogger<WeeklyP
             JobContinuationOptions.OnAnyFinishedState);
         var hot = jobs.ContinueJobWith<WeeklyHotSoundJob>(score, j => j.RunAsync(null, CancellationToken.None));
         var seeds = jobs.ContinueJobWith<SeedRefreshJob>(score, j => j.RunAsync(null, CancellationToken.None));
+        var analysis = AnalysisChain.Enqueue(jobs, score);
         log.LogInformation(
-            "Đã xếp chuỗi hằng tuần: hashtag {Hashtags} → nhạc {Sounds} → video {Videos} → điểm {Score} → nhạc hot {Hot} + snowball {Seeds}; ảnh bìa {Covers}",
-            hashtags, sounds, videos, score, hot, seeds, covers);
+            "Đã xếp chuỗi hằng tuần: hashtag {Hashtags} → nhạc {Sounds} → video {Videos} → điểm {Score} → nhạc hot {Hot} + snowball {Seeds} + MP4 {Download} → cắt {Prepare} → hook {Analyze}; ảnh bìa {Covers}",
+            hashtags, sounds, videos, score, hot, seeds, analysis.Download, analysis.Prepare, analysis.Analyze, covers);
     }
 }

@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using TrendHub.Application.Analysis;
 using TrendHub.Application.Ingestion;
+using TrendHub.Domain;
 using TrendHub.Infrastructure.Persistence;
 
 namespace TrendHub.Api.Endpoints;
@@ -20,15 +22,29 @@ public static class VideoEndpoints
     /// <summary>Day: 0 = thứ 2 … 6 = Chủ nhật; Hour: 0–23 giờ New York.</summary>
     public record HeatCell(int Day, int Hour, int Videos, double AvgScore);
     public record Heatmap(DateOnly? Week, HeatCell[] Cells);
-    public record VideoDetail(VideoItem Video, SnapshotDto[] Snapshots, SourceDto[] FoundBy, ScoreDto[] Scores);
+    /// <summary>Đặc trưng đo bằng ffmpeg + Whisper (Bước 7). FrameCount khung → /api/media/frames/{id}/{0..n-1}.</summary>
+    public record MediaDto(
+        bool HasMp4, double? DurationS, int CutCount, double? CutsPerSec, string? Pacing, bool HasAudio,
+        string? Transcript, string? Transcript03s, double? SpeechRatio, int FrameCount, DateTimeOffset ExtractedAt);
+    /// <summary>Kết quả AI (bản mới nhất của prompt hiện tại; ưu tiên phân tích sâu).</summary>
+    public record AnalysisDto(
+        string Depth, string Model, string PromptVersion, string? HookTypePrimary, string[] HookTypesSecondary,
+        string? HookText, string? HookTemplate, string? HookModality, string? Format, string? ShotScale, string? Pov,
+        string? MusicRole, string? Emotion, string? CtaType, string? ProductCategory, string? OnScreenText,
+        double? Confidence, DateTimeOffset AnalyzedAt);
+    public record VideoDetail(
+        VideoItem Video, SnapshotDto[] Snapshots, SourceDto[] FoundBy, ScoreDto[] Scores,
+        MediaDto? Media, AnalysisDto? Analysis, AnalysisEndpoints.LabelDto? Label);
 
     public static void MapVideoEndpoints(this IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/videos").WithTags("Videos");
 
         // Ví dụ: /api/videos?hashtag=lunchinmycity&minScore=1&sort=score&page=1&pageSize=20
+        // hookType / format: nhãn AI (prompt hiện tại); pacing: Slow | Medium | Fast (đo bằng ffmpeg)
         g.MapGet("/", async (TrendHubDbContext db, DateOnly? week, string? hashtag, string? musicId, double? minScore,
-            bool? includeAds, bool? includePhotos, string? sort, int? page, int? pageSize, CancellationToken ct) =>
+            bool? includeAds, bool? includePhotos, string? hookType, string? format, string? pacing,
+            string? sort, int? page, int? pageSize, CancellationToken ct) =>
         {
             var w = await ApiWeek.ResolveAsync(db, week, ct);
             var p = Math.Max(1, page ?? 1);
@@ -49,6 +65,14 @@ public static class VideoEndpoints
             }
             if (!string.IsNullOrWhiteSpace(musicId)) q = q.Where(x => x.v.MusicId == musicId);
             if (minScore is { } ms) q = q.Where(x => x.s.Score >= ms);
+            var version = HookTaxonomy.PromptVersion;
+            if (!string.IsNullOrWhiteSpace(hookType))
+                q = q.Where(x => db.VideoAnalyses.Any(a => a.VideoId == x.v.VideoId && a.PromptVersion == version && a.HookTypePrimary == hookType));
+            if (!string.IsNullOrWhiteSpace(format))
+                q = q.Where(x => db.VideoAnalyses.Any(a => a.VideoId == x.v.VideoId && a.PromptVersion == version && a.Format == format));
+            // Nhận chuỗi "Fast"/"Medium"/"Slow" (không khai kiểu enum: OpenAPI sẽ mô tả enum là SỐ → link lọc khó đọc)
+            if (Enum.TryParse<Pacing>(pacing, ignoreCase: true, out var pc))
+                q = q.Where(x => db.VideoMediaFeatures.Any(f => f.VideoId == x.v.VideoId && f.Pacing == pc));
 
             q = sort switch
             {
@@ -72,7 +96,7 @@ public static class VideoEndpoints
 
             return new VideoPage(w, total, p, size, rows.Select(r => ToItem(r.s, r.v, r.Handle, r.Music, r.Tags)).ToArray());
         })
-        .WithSummary("Video đã chấm điểm của 1 tuần (mặc định tuần mới nhất), lọc theo hashtag / nhạc / điểm");
+        .WithSummary("Video đã chấm điểm của 1 tuần (mặc định tuần mới nhất), lọc theo hashtag / nhạc / điểm / hook / format / nhịp");
 
         g.MapGet("/{id}", async (string id, TrendHubDbContext db, CancellationToken ct) =>
         {
@@ -96,11 +120,26 @@ public static class VideoEndpoints
             var scores = await db.VideoScores.Where(s => s.VideoId == id).OrderBy(s => s.Week)
                 .Select(s => new ScoreDto(s.Week, s.Score, s.Rank, s.Velocity, s.Engagement)).ToArrayAsync(ct);
 
-            return Results.Ok(new VideoDetail(ToItem(latest, v, handle, music, tags), snaps, found, scores));
+            var hasMp4 = await db.MediaAssets.AnyAsync(a => a.VideoId == id && a.Kind == MediaKind.Mp4, ct);
+            var media = await db.VideoMediaFeatures.Where(f => f.VideoId == id)
+                .Select(f => new MediaDto(hasMp4, f.DurationS, f.CutCount, f.CutsPerSec, f.Pacing == null ? null : f.Pacing.ToString(),
+                    f.HasAudio, f.Transcript, f.Transcript03s, f.SpeechRatio, f.FrameKeys.Length, f.ExtractedAt))
+                .FirstOrDefaultAsync(ct);
+            var version = HookTaxonomy.PromptVersion;
+            var a = await db.VideoAnalyses.Where(x => x.VideoId == id && x.PromptVersion == version)
+                .OrderByDescending(x => x.Depth == AnalysisDepth.Full).ThenByDescending(x => x.AnalyzedAt).FirstOrDefaultAsync(ct);
+            var label = await db.VideoLabels.Where(l => l.VideoId == id)
+                .Select(l => new AnalysisEndpoints.LabelDto(l.HookTypePrimary, l.Format, l.Note, l.LabeledAt)).FirstOrDefaultAsync(ct);
+
+            return Results.Ok(new VideoDetail(ToItem(latest, v, handle, music, tags), snaps, found, scores, media,
+                a is null ? null : new AnalysisDto(a.Depth.ToString(), a.Model, a.PromptVersion, a.HookTypePrimary, a.HookTypesSecondary,
+                    a.HookText, a.HookTemplate, a.HookModality, a.Format, a.ShotScale, a.Pov, a.MusicRole, a.Emotion, a.CtaType,
+                    a.ProductCategory, a.OnScreenText, a.Confidence, a.AnalyzedAt),
+                label));
         })
         .Produces<VideoDetail>()
         .Produces(StatusCodes.Status404NotFound)
-        .WithSummary("Chi tiết 1 video: số liệu theo thời gian, tìm thấy nhờ seed/kênh nào, điểm từng tuần");
+        .WithSummary("Chi tiết 1 video: số liệu theo thời gian, tìm thấy nhờ seed/kênh nào, điểm từng tuần, phân tích media/hook, nhãn tay");
 
         // Heatmap "đăng lúc nào thì lên": thứ × giờ (giờ New York) của video trong tuần, đếm + điểm trung bình.
         // Chỉ video sạch (eligible). Không cần phân tích hook → làm được ngay từ dữ liệu Bước 4–5.

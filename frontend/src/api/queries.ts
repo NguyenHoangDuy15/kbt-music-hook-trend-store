@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { isJobFinished } from '@/lib/jobs'
 import { api, unwrap } from './client'
 
@@ -38,6 +38,9 @@ export type VideoQuery = {
   musicId?: string
   minScore?: number
   includeAds?: boolean
+  hookType?: string
+  format?: string
+  pacing?: 'Slow' | 'Medium' | 'Fast'
   sort?: 'score' | 'plays' | 'velocity' | 'engagement' | 'recent'
   page?: number
   pageSize?: number
@@ -92,3 +95,30 @@ export const useJob = (jobId: string | null) =>
     enabled: jobId != null,
     refetchInterval: (query) => (isJobFinished(query.state.data?.state) ? false : 3000),
   })
+
+// ---- Bước 7: phân tích video ----
+
+export const useAnalysisStatus = () =>
+  useQuery({ queryKey: ['analysis', 'status'], queryFn: () => unwrap(api.GET('/api/analysis/status')) })
+
+/** Bộ nhãn hook/format: gần như không đổi → giữ trong cache suốt phiên. */
+export const useTaxonomy = () =>
+  useQuery({ queryKey: ['analysis', 'taxonomy'], queryFn: () => unwrap(api.GET('/api/analysis/taxonomy')), staleTime: Infinity })
+
+export const useAccuracy = () =>
+  useQuery({ queryKey: ['analysis', 'accuracy'], queryFn: () => unwrap(api.GET('/api/analysis/accuracy')) })
+
+export type LabelInput = { hookTypePrimary: string | null; format: string | null; note: string | null }
+
+/** Lưu nhãn tay → tải lại chi tiết video + số đo độ chính xác. */
+export const useSaveLabel = (videoId: string) => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (body: LabelInput) =>
+      unwrap(api.PUT('/api/videos/{id}/label', { params: { path: { id: videoId } }, body })),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['video', videoId] })
+      void qc.invalidateQueries({ queryKey: ['analysis'] })
+    },
+  })
+}

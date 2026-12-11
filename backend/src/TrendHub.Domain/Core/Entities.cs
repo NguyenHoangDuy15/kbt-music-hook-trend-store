@@ -82,6 +82,11 @@ public class Video
     public UsConfidence UsConfidence { get; set; }
     public string? CoverUrl { get; set; }
     public string? CoverKey { get; set; }
+    /// <summary>
+    /// Link tải MP4 (videoPlayUrl của actor, có chữ ký → hết hạn sau vài giờ–vài ngày). MediaDownloadJob (Bước 7)
+    /// tải ngay sau khi lấy video. Mỗi lần thấy lại video, link mới ghi đè link cũ.
+    /// </summary>
+    public string? PlayUrl { get; set; }
     public DateTimeOffset FirstSeenAt { get; set; }
     public DateTimeOffset LastSeenAt { get; set; }
 

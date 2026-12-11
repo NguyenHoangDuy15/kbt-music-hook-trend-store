@@ -313,6 +313,95 @@ namespace TrendHub.Infrastructure.Persistence.Migrations
                     b.ToTable("video_analysis", "analytics");
                 });
 
+            modelBuilder.Entity("TrendHub.Domain.Analytics.VideoLabel", b =>
+                {
+                    b.Property<string>("VideoId")
+                        .HasColumnType("text")
+                        .HasColumnName("video_id");
+
+                    b.Property<string>("Format")
+                        .HasColumnType("text")
+                        .HasColumnName("format");
+
+                    b.Property<string>("HookTypePrimary")
+                        .HasColumnType("text")
+                        .HasColumnName("hook_type_primary");
+
+                    b.Property<DateTimeOffset>("LabeledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("labeled_at");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.HasKey("VideoId")
+                        .HasName("pk_video_label");
+
+                    b.ToTable("video_label", "analytics");
+                });
+
+            modelBuilder.Entity("TrendHub.Domain.Analytics.VideoMediaFeature", b =>
+                {
+                    b.Property<string>("VideoId")
+                        .HasColumnType("text")
+                        .HasColumnName("video_id");
+
+                    b.Property<int>("CutCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("cut_count");
+
+                    b.Property<double?>("CutsPerSec")
+                        .HasColumnType("double precision")
+                        .HasColumnName("cuts_per_sec");
+
+                    b.Property<double?>("DurationS")
+                        .HasColumnType("double precision")
+                        .HasColumnName("duration_s");
+
+                    b.Property<DateTimeOffset>("ExtractedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("extracted_at");
+
+                    b.Property<string>("ExtractorVersion")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("extractor_version");
+
+                    b.PrimitiveCollection<string[]>("FrameKeys")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("frame_keys");
+
+                    b.Property<bool>("HasAudio")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_audio");
+
+                    b.Property<string>("Pacing")
+                        .HasColumnType("text")
+                        .HasColumnName("pacing");
+
+                    b.Property<double?>("SpeechRatio")
+                        .HasColumnType("double precision")
+                        .HasColumnName("speech_ratio");
+
+                    b.Property<string>("Transcript")
+                        .HasColumnType("text")
+                        .HasColumnName("transcript");
+
+                    b.Property<string>("Transcript03s")
+                        .HasColumnType("text")
+                        .HasColumnName("transcript03s");
+
+                    b.HasKey("VideoId")
+                        .HasName("pk_video_media_feature");
+
+                    b.HasIndex("Pacing")
+                        .HasDatabaseName("ix_video_media_feature_pacing");
+
+                    b.ToTable("video_media_feature", "analytics");
+                });
+
             modelBuilder.Entity("TrendHub.Domain.Analytics.VideoScoreWeekly", b =>
                 {
                     b.Property<DateOnly>("Week")
@@ -773,6 +862,10 @@ namespace TrendHub.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("music_id");
 
+                    b.Property<string>("PlayUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("play_url");
+
                     b.Property<string>("Url")
                         .IsRequired()
                         .HasColumnType("text")
@@ -1072,6 +1165,26 @@ namespace TrendHub.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_video_analysis_videos_video_id");
+                });
+
+            modelBuilder.Entity("TrendHub.Domain.Analytics.VideoLabel", b =>
+                {
+                    b.HasOne("TrendHub.Domain.Core.Video", null)
+                        .WithMany()
+                        .HasForeignKey("VideoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_video_label_video_video_id");
+                });
+
+            modelBuilder.Entity("TrendHub.Domain.Analytics.VideoMediaFeature", b =>
+                {
+                    b.HasOne("TrendHub.Domain.Core.Video", null)
+                        .WithMany()
+                        .HasForeignKey("VideoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_video_media_feature_video_video_id");
                 });
 
             modelBuilder.Entity("TrendHub.Domain.Analytics.VideoScoreWeekly", b =>

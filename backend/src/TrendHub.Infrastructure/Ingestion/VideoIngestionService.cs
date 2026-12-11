@@ -286,6 +286,7 @@ public sealed class VideoIngestionService(
                 v.CreatedAtTiktok = r.CreatedAt ?? v.CreatedAtTiktok;
                 v.MusicId = r.MusicId ?? v.MusicId;
                 v.CoverUrl = r.CoverUrl ?? v.CoverUrl;
+                v.PlayUrl = r.PlayUrl ?? v.PlayUrl;   // link MP4 mới nhất (Bước 7)
                 // Cờ chỉ BẬT thêm, không tự tắt: 1 lần thấy là quảng cáo/thương mại thì giữ cờ
                 v.IsAd |= r.IsAd;
                 v.IsPhoto |= r.IsPhoto;

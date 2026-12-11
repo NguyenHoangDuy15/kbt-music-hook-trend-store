@@ -15,6 +15,8 @@ using TrendHub.Infrastructure.Ingestion;
 using TrendHub.Infrastructure.Jobs;
 using TrendHub.Infrastructure.Media;
 using TrendHub.Application.Media;
+using TrendHub.Application.Analysis;
+using TrendHub.Infrastructure.Analysis;
 
 namespace TrendHub.Infrastructure;
 
@@ -73,7 +75,42 @@ public static class DependencyInjectionIngestion
             });
         services.AddScoped<CoverCopyService>();
         services.AddScoped<CoverCopyJob>();
+        // Bước 7: tải MP4 → ffmpeg + Whisper (miễn phí) → "ổ cắm" AI phân loại hook
+        services.Configure<AnalysisOptions>(config.GetSection(AnalysisOptions.Section));
+        services.AddHttpClient(MediaDownloadService.HttpClientName, h =>
+            {
+                h.Timeout = TimeSpan.FromSeconds(60);
+                h.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; TrendHub/1.0)");
+            });
+        services.AddScoped<MediaDownloadService>();
+        services.AddSingleton<IMediaExtractor, FfmpegExtractor>();
+        services.AddSingleton<ITranscriber, WhisperTranscriber>();   // giữ model Whisper đã nạp cho cả app
+        services.AddScoped<MediaPrepareService>();
+        services.AddHookAnalyzer(config);
+        services.AddScoped<HookAnalyzeService>();
+        services.AddScoped<RetentionService>();
+        services.AddScoped<MediaDownloadJob>();
+        services.AddScoped<MediaPrepareJob>();
+        services.AddScoped<HookAnalyzeJob>();
+        services.AddScoped<RetentionJob>();
         return services;
+    }
+
+    /// <summary>
+    /// Chọn "phích cắm" AI theo Analysis:Analyzer. Thêm AI mới = thêm 1 class IHookAnalyzer + 1 dòng case ở đây.
+    /// </summary>
+    private static void AddHookAnalyzer(this IServiceCollection services, IConfiguration config)
+    {
+        var name = (config[$"{AnalysisOptions.Section}:Analyzer"] ?? "none").Trim().ToLowerInvariant();
+        switch (name)
+        {
+            case "none":
+                services.AddSingleton<IHookAnalyzer, NoHookAnalyzer>();
+                break;
+            default:
+                throw new InvalidOperationException(
+                    $"Analysis:Analyzer = \"{name}\" chưa có phích cắm. Giá trị hợp lệ hiện tại: \"none\".");
+        }
     }
 
     /// <summary>

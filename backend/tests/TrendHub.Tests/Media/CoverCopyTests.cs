@@ -22,18 +22,6 @@ public sealed class CoverCopyTests(PostgresFixture pg) : IAsyncLifetime
 
     private static readonly DateTimeOffset Now = new(2026, 12, 11, 12, 0, 0, TimeSpan.Zero);
 
-    private sealed class MemoryStore : IMediaStore
-    {
-        public readonly ConcurrentDictionary<string, (byte[] Bytes, string Type)> Files = new();
-        public Task PutAsync(string key, byte[] content, string contentType, CancellationToken ct)
-        {
-            Files[key] = (content, contentType);
-            return Task.CompletedTask;
-        }
-        public Task<StoredFile?> GetAsync(string key, CancellationToken ct) => Task.FromResult(
-            Files.TryGetValue(key, out var f) ? new StoredFile(new MemoryStream(f.Bytes), f.Type, f.Bytes.Length) : null);
-    }
-
     /// <summary>Ảnh PNG 720×960 thật (dựng bằng SkiaSharp) để kiểm tra thu nhỏ.</summary>
     private static readonly byte[] BigPng = MakePng(720, 960);
 

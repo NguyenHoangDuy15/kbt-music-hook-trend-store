@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import type { S } from '@/api/client'
 import { useRuns } from '@/api/queries'
+import { AnalysisSection } from '@/components/analysis'
 import { DataTable } from '@/components/DataTable'
 import { ErrorBox, Loading, PageHeader } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
@@ -50,6 +51,7 @@ function RunsPage() {
         title="Lịch sử chạy"
         description={<>Mỗi lần gọi actor Apify (hằng tuần hoặc nút bấm). Tổng {fmtInt(data.length)} lần gần nhất: <b>{fmtUsd(total, 3)}</b>. Chi tiết job ở <a className="underline" href="/hangfire" target="_blank" rel="noreferrer">bảng Hangfire</a> (cổng 5080).</>}
       />
+      <AnalysisSection />
       <DataTable columns={columns} data={data} getRowId={(r) => String(r.id)} />
     </>
   )

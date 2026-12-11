@@ -3,7 +3,8 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { S } from '@/api/client'
-import { useVideos, type VideoQuery } from '@/api/queries'
+import { useTaxonomy, useVideos, type VideoQuery } from '@/api/queries'
+import { PACING } from '@/lib/labels'
 import { CollectVideosButton } from '@/components/actions'
 import { VideoFlags } from '@/components/badges'
 import { DataTable } from '@/components/DataTable'
@@ -18,7 +19,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { fmtCompact, fmtPct, fmtScore, fmtWeek, timeAgo } from '@/lib/format'
 
 type Sort = NonNullable<VideoQuery['sort']>
-type Search = { hashtag?: string; musicId?: string; minScore?: number; sort?: Sort; ads?: boolean; page?: number }
+type Pacing = NonNullable<VideoQuery['pacing']>
+type Search = {
+  hashtag?: string; musicId?: string; minScore?: number; sort?: Sort; ads?: boolean; page?: number
+  pacing?: Pacing; hook?: string; format?: string
+}
 const SORTS: Record<Sort, string> = {
   score: 'Điểm cao nhất',
   velocity: 'Lên view nhanh nhất',
@@ -35,6 +40,9 @@ export const Route = createFileRoute('/videos/')({
     sort: typeof s.sort === 'string' && s.sort in SORTS ? (s.sort as Sort) : undefined,
     ads: s.ads === true || s.ads === 'true' ? true : undefined,
     page: Number(s.page) > 1 ? Number(s.page) : undefined,
+    pacing: s.pacing === 'Fast' || s.pacing === 'Medium' || s.pacing === 'Slow' ? s.pacing : undefined,
+    hook: typeof s.hook === 'string' && s.hook ? s.hook : undefined,
+    format: typeof s.format === 'string' && s.format ? s.format : undefined,
   }),
   component: VideosPage,
 })
@@ -55,6 +63,9 @@ function VideosPage() {
     minScore: search.minScore,
     includeAds: search.ads,
     sort: search.sort,
+    pacing: search.pacing,
+    hookType: search.hook,
+    format: search.format,
     page: search.page ?? 1,
     pageSize: PAGE_SIZE,
   })
@@ -85,6 +96,7 @@ function VideosPage() {
 
 function Filters({ search, setFilter }: { search: Search; setFilter: (p: Partial<Search>) => void }) {
   const [tag, setTag] = useState(search.hashtag ?? '')
+  const { data: tax } = useTaxonomy()
   useEffect(() => {
     const t = setTimeout(() => {
       const v = tag.trim().replace(/^#/, '')
@@ -112,6 +124,23 @@ function Filters({ search, setFilter }: { search: Search; setFilter: (p: Partial
           <SelectItem value="2">Điểm ≥ 2 (rất nổi)</SelectItem>
         </SelectContent>
       </Select>
+      <Select value={search.pacing ?? 'all'} onValueChange={(v) => setFilter({ pacing: v === 'all' ? undefined : (v as Pacing) })}>
+        <SelectTrigger className="w-40" aria-label="Nhịp cắt cảnh"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Mọi nhịp</SelectItem>
+          {(['Fast', 'Medium', 'Slow'] as const).map((p) => <SelectItem key={p} value={p}>Nhịp {PACING[p].toLowerCase()}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      {tax && (
+        <Select value={search.hook ?? 'all'} onValueChange={(v) => setFilter({ hook: v === 'all' ? undefined : v })}>
+          <SelectTrigger className="w-48" aria-label="Kiểu hook (nhãn AI)"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Mọi kiểu hook</SelectItem>
+            {tax.hooks.map((h) => <SelectItem key={h.slug} value={h.slug}>{h.vi}</SelectItem>)}
+            <SelectItem value="other">Khác</SelectItem>
+          </SelectContent>
+        </Select>
+      )}
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={!!search.ads} onChange={(e) => setFilter({ ads: e.target.checked || undefined })} />
         Gồm quảng cáo / thương hiệu

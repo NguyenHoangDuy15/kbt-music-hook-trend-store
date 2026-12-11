@@ -80,6 +80,43 @@ public class VideoAnalysis
     public DateTimeOffset AnalyzedAt { get; set; }
 }
 
+/// <summary>
+/// Đặc trưng "đo được" của 1 video (Bước 7), tính MIỄN PHÍ trên máy: ffmpeg + Whisper. Không cần AI trả phí.
+/// Là đầu vào cho IHookAnalyzer (AI nào cũng được) và tự nó đã trả lời "nhịp nhanh hay chậm, mở đầu nói gì".
+/// </summary>
+public class VideoMediaFeature
+{
+    public required string VideoId { get; set; }
+    public double? DurationS { get; set; }                // độ dài thật đo bằng ffprobe
+    public int CutCount { get; set; }                     // số lần chuyển cảnh cả video (ffmpeg scene score)
+    public double? CutsPerSec { get; set; }
+    public Pacing? Pacing { get; set; }
+    public bool HasAudio { get; set; }
+    /// <summary>Lời nói trong AudioSeconds giây đầu (Whisper). Null = không có tiếng / không nghe ra lời.</summary>
+    public string? Transcript { get; set; }
+    /// <summary>Chỉ phần lời bắt đầu trong 3 giây đầu: chính là "câu hook" nói ra.</summary>
+    public string? Transcript03s { get; set; }
+    /// <summary>Tỉ lệ thời gian có lời nói trong AudioSeconds giây đầu (0–1).</summary>
+    public double? SpeechRatio { get; set; }
+    /// <summary>Khóa S3 của các khung hình 0–3s (frames/{id}/00.jpg …), theo thứ tự thời gian.</summary>
+    public string[] FrameKeys { get; set; } = [];
+    public required string ExtractorVersion { get; set; }  // đổi cách cắt → tăng version → chạy lại
+    public DateTimeOffset ExtractedAt { get; set; }
+}
+
+/// <summary>
+/// Nhãn NGƯỜI gắn tay cho 1 video → đo AI phân loại đúng bao nhiêu % (✅ Bước 7: gắn tay 50 video).
+/// Dùng chung một bộ nhãn (HookTaxonomy) với AI để so được.
+/// </summary>
+public class VideoLabel
+{
+    public required string VideoId { get; set; }
+    public string? HookTypePrimary { get; set; }
+    public string? Format { get; set; }
+    public string? Note { get; set; }
+    public DateTimeOffset LabeledAt { get; set; }
+}
+
 /// <summary>Vector nhúng của câu hook → tìm "hook giống nhau" bằng pgvector.</summary>
 public class HookEmbedding
 {

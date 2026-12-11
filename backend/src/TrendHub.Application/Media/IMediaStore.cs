@@ -10,6 +10,9 @@ public interface IMediaStore
 
     /// <summary>null khi key không tồn tại.</summary>
     Task<StoredFile?> GetAsync(string key, CancellationToken ct);
+
+    /// <summary>Xóa file (RetentionJob). Key không tồn tại → không lỗi.</summary>
+    Task DeleteAsync(string key, CancellationToken ct);
 }
 
 /// <summary>File đọc từ kho. Người gọi phải Dispose để đóng kết nối tới S3.</summary>

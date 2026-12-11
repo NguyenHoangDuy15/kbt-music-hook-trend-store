@@ -240,6 +240,38 @@
         }
       }
     },
+    "/api/media/frames/{videoId}/{n}": {
+      "get": {
+        "tags": [
+          "Media"
+        ],
+        "summary": "Khung hình thứ n trong 3 giây đầu của video (đã xóa sau 30 ngày → 404)",
+        "parameters": [
+          {
+            "name": "videoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "n",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/seeds": {
       "get": {
         "tags": [
@@ -419,7 +451,7 @@
         "tags": [
           "Videos"
         ],
-        "summary": "Video đã chấm điểm của 1 tuần (mặc định tuần mới nhất), lọc theo hashtag / nhạc / điểm",
+        "summary": "Video đã chấm điểm của 1 tuần (mặc định tuần mới nhất), lọc theo hashtag / nhạc / điểm / hook / format / nhịp",
         "parameters": [
           {
             "name": "week",
@@ -466,6 +498,27 @@
             }
           },
           {
+            "name": "hookType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pacing",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "sort",
             "in": "query",
             "schema": {
@@ -508,7 +561,7 @@
         "tags": [
           "Videos"
         ],
-        "summary": "Chi tiết 1 video: số liệu theo thời gian, tìm thấy nhờ seed/kênh nào, điểm từng tuần",
+        "summary": "Chi tiết 1 video: số liệu theo thời gian, tìm thấy nhờ seed/kênh nào, điểm từng tuần, phân tích media/hook, nhãn tay",
         "parameters": [
           {
             "name": "id",
@@ -747,10 +800,250 @@
           }
         }
       }
+    },
+    "/api/analysis/status": {
+      "get": {
+        "tags": [
+          "Analysis"
+        ],
+        "summary": "Phân tích video tới đâu: MP4 đã tải, đã cắt/nghe, nhịp, đã phân loại, đã gắn nhãn tay, AI đang cắm",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/analysis/run": {
+      "post": {
+        "tags": [
+          "Analysis"
+        ],
+        "summary": "Chạy tay: tải MP4 top 10% → ffmpeg + Whisper → AI phân loại (nếu đã cắm)",
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisEnqueued"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/analysis/taxonomy": {
+      "get": {
+        "tags": [
+          "Analysis"
+        ],
+        "summary": "Bộ nhãn hook/format + lời dặn và khuôn JSON dùng chung cho mọi AI",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Taxonomy"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/analysis/accuracy": {
+      "get": {
+        "tags": [
+          "Analysis"
+        ],
+        "summary": "AI phân loại đúng bao nhiêu % so với nhãn gắn tay",
+        "parameters": [
+          {
+            "name": "promptVersion",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccuracyResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/videos/{id}/label": {
+      "put": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Gắn/sửa nhãn tay cho 1 video (để đo độ chính xác AI)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Videos"
+        ],
+        "summary": "Xóa nhãn tay của 1 video",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AccuracyReport": {
+        "required": [
+          "videos",
+          "hookCompared",
+          "hookCorrect",
+          "hookAccuracy",
+          "formatCompared",
+          "formatCorrect",
+          "formatAccuracy",
+          "topConfusions"
+        ],
+        "type": "object",
+        "properties": {
+          "videos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hookCompared": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hookCorrect": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hookAccuracy": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "formatCompared": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "formatCorrect": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "formatAccuracy": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "topConfusions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Confusion"
+            }
+          }
+        }
+      },
+      "AccuracyResult": {
+        "required": [
+          "promptVersion",
+          "model",
+          "report"
+        ],
+        "type": "object",
+        "properties": {
+          "promptVersion": {
+            "type": "string"
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "report": {
+            "$ref": "#/components/schemas/AccuracyReport"
+          }
+        }
+      },
       "ActionCheck": {
         "required": [
           "allowed",
@@ -779,6 +1072,208 @@
           "estimateUsd": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "AnalysisDto": {
+        "required": [
+          "depth",
+          "model",
+          "promptVersion",
+          "hookTypePrimary",
+          "hookTypesSecondary",
+          "hookText",
+          "hookTemplate",
+          "hookModality",
+          "format",
+          "shotScale",
+          "pov",
+          "musicRole",
+          "emotion",
+          "ctaType",
+          "productCategory",
+          "onScreenText",
+          "confidence",
+          "analyzedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "depth": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "promptVersion": {
+            "type": "string"
+          },
+          "hookTypePrimary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hookTypesSecondary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hookText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hookTemplate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hookModality": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "format": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "shotScale": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pov": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "musicRole": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "emotion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ctaType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "productCategory": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "onScreenText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confidence": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "analyzedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AnalysisEnqueued": {
+        "required": [
+          "downloadJobId",
+          "prepareJobId",
+          "analyzeJobId"
+        ],
+        "type": "object",
+        "properties": {
+          "downloadJobId": {
+            "type": "string"
+          },
+          "prepareJobId": {
+            "type": "string"
+          },
+          "analyzeJobId": {
+            "type": "string"
+          }
+        }
+      },
+      "AnalysisStatus": {
+        "required": [
+          "analyzer",
+          "model",
+          "analyzerReady",
+          "promptVersion",
+          "mp4Files",
+          "mp4Bytes",
+          "prepared",
+          "withSpeech",
+          "pacing",
+          "analyzed",
+          "labeled"
+        ],
+        "type": "object",
+        "properties": {
+          "analyzer": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "analyzerReady": {
+            "type": "boolean"
+          },
+          "promptVersion": {
+            "type": "string"
+          },
+          "mp4Files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mp4Bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "prepared": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "withSpeech": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pacing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PacingCount"
+            }
+          },
+          "analyzed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "labeled": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -866,6 +1361,26 @@
           },
           "nullable": {
             "type": "boolean"
+          }
+        }
+      },
+      "Confusion": {
+        "required": [
+          "human",
+          "ai",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "human": {
+            "type": "string"
+          },
+          "ai": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -1119,6 +1634,51 @@
           }
         }
       },
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
       "JobStatus": {
         "required": [
           "jobId",
@@ -1161,6 +1721,67 @@
           }
         }
       },
+      "LabelDto": {
+        "required": [
+          "hookTypePrimary",
+          "format",
+          "note",
+          "labeledAt"
+        ],
+        "type": "object",
+        "properties": {
+          "hookTypePrimary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "format": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "labeledAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LabelInput": {
+        "required": [
+          "hookTypePrimary",
+          "format",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "hookTypePrimary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "format": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "LastRun": {
         "required": [
           "actor",
@@ -1188,6 +1809,81 @@
           "costUsd": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "MediaDto": {
+        "required": [
+          "hasMp4",
+          "durationS",
+          "cutCount",
+          "cutsPerSec",
+          "pacing",
+          "hasAudio",
+          "transcript",
+          "transcript03s",
+          "speechRatio",
+          "frameCount",
+          "extractedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "hasMp4": {
+            "type": "boolean"
+          },
+          "durationS": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "cutCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cutsPerSec": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "pacing": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasAudio": {
+            "type": "boolean"
+          },
+          "transcript": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transcript03s": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "speechRatio": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "frameCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "extractedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -1258,6 +1954,22 @@
             "items": {
               "$ref": "#/components/schemas/WeekStat"
             }
+          }
+        }
+      },
+      "PacingCount": {
+        "required": [
+          "pacing",
+          "videos"
+        ],
+        "type": "object",
+        "properties": {
+          "pacing": {
+            "type": "string"
+          },
+          "videos": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -1792,12 +2504,71 @@
           }
         }
       },
+      "Taxonomy": {
+        "required": [
+          "promptVersion",
+          "hooks",
+          "formats",
+          "systemPrompt",
+          "jsonSchema"
+        ],
+        "type": "object",
+        "properties": {
+          "promptVersion": {
+            "type": "string"
+          },
+          "hooks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyLabel"
+            }
+          },
+          "formats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyLabel"
+            }
+          },
+          "systemPrompt": {
+            "type": "string"
+          },
+          "jsonSchema": {
+            "type": "string"
+          }
+        }
+      },
+      "TaxonomyLabel": {
+        "required": [
+          "slug",
+          "group",
+          "vi",
+          "definition"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "vi": {
+            "type": "string"
+          },
+          "definition": {
+            "type": "string"
+          }
+        }
+      },
       "VideoDetail": {
         "required": [
           "video",
           "snapshots",
           "foundBy",
-          "scores"
+          "scores",
+          "media",
+          "analysis",
+          "label"
         ],
         "type": "object",
         "properties": {
@@ -1821,6 +2592,36 @@
             "items": {
               "$ref": "#/components/schemas/ScoreDto"
             }
+          },
+          "media": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MediaDto"
+              }
+            ]
+          },
+          "analysis": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AnalysisDto"
+              }
+            ]
+          },
+          "label": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LabelDto"
+              }
+            ]
           }
         }
       },
@@ -2050,6 +2851,9 @@
     },
     {
       "name": "Sounds"
+    },
+    {
+      "name": "Analysis"
     }
   ]
 }

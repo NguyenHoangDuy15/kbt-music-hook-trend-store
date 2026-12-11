@@ -46,5 +46,6 @@ app.MapVideoEndpoints();
 app.MapSoundEndpoints();
 app.MapHashtagEndpoints();
 app.MapMediaEndpoints();
+app.MapAnalysisEndpoints();
 
 app.Run();

@@ -35,3 +35,6 @@ public enum MediaKind { Mp4, Audio, Frame, Cover }
 public enum AnalysisDepth { Metadata, Full }
 
 public enum StyleEntryKind { Hook, Format, Pacing, SoundPairing }
+
+/// <summary>Nhịp cắt cảnh của video: số lần chuyển cảnh mỗi giây (ngưỡng trong AnalysisOptions).</summary>
+public enum Pacing { Slow, Medium, Fast }

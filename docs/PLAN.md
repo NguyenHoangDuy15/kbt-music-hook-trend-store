@@ -508,9 +508,9 @@ Những bước cần người dùng tự làm (Claude hướng dẫn, không t�
 ## 11. Điểm chưa xác minh (đo trong tuần chạy thử)
 - Tên chính xác của các trường output và định dạng input `sounds` của nextgensda (chạy thử tay ở Bước 0).
 - `onlyNewSounds` của khadinakbar tính phí thế nào (trang actor ghi là "free monitor").
-- Output của nextgensda có link tải MP4 không, và link sống được bao lâu.
+- ~~Output của nextgensda có link tải MP4 không~~: có (`videoPlayUrl`, 11/12/2026). Còn chưa rõ link sống được bao lâu: link ~2 giờ tuổi vẫn tải được.
 - Đường dẫn REST là `/v2/acts/` hay `/v2/actors/` (thử cả hai).
-- API lấy word timestamp của Whisper.net.
+- ~~API lấy word timestamp của Whisper.net~~: không cần; nghe 5 giây đầu và dùng mốc thời gian của từng đoạn.
 
 ---
 
@@ -556,4 +556,12 @@ Những bước cần người dùng tự làm (Claude hướng dẫn, không t�
 | 6 | Heatmap thứ × giờ làm ngay ở Bước 6 (`GET /api/videos/heatmap`) | Chỉ cần giờ đăng, không cần phân tích hook |
 | 6 | Nút "Lấy thêm video" nối thêm job chấm điểm + nhạc hot + ảnh bìa | Bảng video đọc từ điểm tuần → không chấm thì video mới không hiện |
 | 6 | Chưa làm Playwright, chưa có "tỉ lệ US" trên Tổng quan | Playwright để Bước 9; chưa có dữ liệu `us_confidence` |
+| 7 | Bước 7 chia 2 phần: làm trước phần miễn phí (tải MP4, ffmpeg, Whisper) + "ổ cắm" `IHookAnalyzer`; AI phân loại chờ chọn nhà cung cấp | Claude API cần nạp credit trả trước (~$5); đang cân nhắc AI khác (Gemini…) với leader |
+| 7 | Lời dặn, khuôn JSON, bộ nhãn dùng chung (`HookPrompt`, `HookTaxonomy`) cho mọi AI; structured outputs thay cho ép tool use | Đổi AI không đổi kết quả mong đợi → so độ chính xác được; model mới không cho ép `tool_choice` |
+| 7 | Link MP4 = `videoPlayUrl` (lưu `core.video.play_url`), không phải `videoDownloadUrl` | Thử 20 video: play 18/20 ra video, download 9/20 lỗi |
+| 7 | Gọi ffmpeg trực tiếp bằng `Process` thay cho FFMpegCore | 4 lệnh cố định, không cần thêm thư viện |
+| 7 | Whisper nghe 5 giây đầu, `transcript03s` = câu bắt đầu trước giây 3; bỏ lời hát `♪` | Không cần timestamp từng từ; video nhép nhạc cho lời bài hát, không phải câu hook |
+| 7 | Bảng mới `analytics.video_media_feature` (đặc trưng đo được), `analytics.video_label` (nhãn tay) | Kết quả miễn phí dùng được ngay khi chưa có AI; nhãn tay để đo % đúng |
+| 7 | Ngưỡng nhịp: chậm < 0,15 ≤ vừa < 0,4 ≤ nhanh (lần cắt/giây) | 34 video thật: trung vị 0,17, 75% ≤ 0,38; ngưỡng đoán trước xếp 22/34 vào "chậm" |
+| 7 | `RetentionJob` hằng ngày xoá MP4 + khung hình sau 30 ngày | 34 MP4 = 162 MB/tuần |
 

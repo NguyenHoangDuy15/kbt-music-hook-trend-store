@@ -60,6 +60,13 @@ public sealed class NextgensdaMapperTests
     public void Picks_browser_friendly_cover(string json, string? expected) =>
         Assert.Equal(expected, NextgensdaMapper.PickCover(JsonDocument.Parse(json).RootElement));
 
+    [Theory]
+    [InlineData("""{"id":"1","videoPlayUrl":"https://v/play","videoDownloadUrl":"https://v/dl"}""", "https://v/play")]   // play trước
+    [InlineData("""{"id":"1","videoDownloadUrl":"https://v/dl"}""", "https://v/dl")]
+    [InlineData("""{"id":"1"}""", null)]
+    public void Picks_mp4_link(string json, string? expected) =>
+        Assert.Equal(expected, NextgensdaMapper.Map(JsonDocument.Parse(json).RootElement)!.PlayUrl);
+
     [Fact]
     public void Maps_every_video_row_of_real_sample_when_present()
     {

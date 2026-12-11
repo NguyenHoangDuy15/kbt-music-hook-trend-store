@@ -28,4 +28,11 @@ recurring.AddOrUpdate<WeeklyPipelineJob>(
     WeeklyPipelineJob.Cron,
     new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/New_York") });
 
+// Bước 7: dọn MP4/khung hình hết hạn mỗi ngày
+recurring.AddOrUpdate<RetentionJob>(
+    RetentionJob.RecurringId,
+    j => j.RunAsync(CancellationToken.None),
+    RetentionJob.Cron,
+    new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/New_York") });
+
 host.Run();

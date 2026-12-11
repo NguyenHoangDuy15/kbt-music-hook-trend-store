@@ -45,7 +45,9 @@ public sealed record VideoRow(
     // job video ghi luôn bài nhạc vào core.sound → danh sách 150 bài hot có tên bài cả với bài KHÔNG ở chart.
     string? MusicAuthor = null,
     int? MusicDurationS = null,
-    bool? MusicOriginal = null);
+    bool? MusicOriginal = null,
+    /// <summary>Link tải MP4 (có chữ ký, hết hạn) — Bước 7 tải về để phân tích 3 giây đầu.</summary>
+    string? PlayUrl = null);
 
 /// <summary>
 /// Yêu cầu lấy video cho MỘT run actor. Giới hạn theo từng kênh để tổng không vượt <see cref="MaxItems"/>.

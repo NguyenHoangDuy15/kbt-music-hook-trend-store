@@ -29,6 +29,8 @@ public class TrendHubDbContext(DbContextOptions<TrendHubDbContext> options) : Db
     public DbSet<VideoScoreWeekly> VideoScores => Set<VideoScoreWeekly>();
     public DbSet<WeeklyHotSound> WeeklyHotSounds => Set<WeeklyHotSound>();
     public DbSet<VideoAnalysis> VideoAnalyses => Set<VideoAnalysis>();
+    public DbSet<VideoMediaFeature> VideoMediaFeatures => Set<VideoMediaFeature>();
+    public DbSet<VideoLabel> VideoLabels => Set<VideoLabel>();
     public DbSet<HookEmbedding> HookEmbeddings => Set<HookEmbedding>();
     public DbSet<HookCluster> HookClusters => Set<HookCluster>();
     public DbSet<HookClusterMember> HookClusterMembers => Set<HookClusterMember>();

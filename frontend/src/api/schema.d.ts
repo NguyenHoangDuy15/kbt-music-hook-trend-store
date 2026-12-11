@@ -282,6 +282,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/media/frames/{videoId}/{n}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Khung hình thứ n trong 3 giây đầu của video (đã xóa sau 30 ngày → 404) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    videoId: string;
+                    n: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/seeds": {
         parameters: {
             query?: never;
@@ -515,7 +552,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Video đã chấm điểm của 1 tuần (mặc định tuần mới nhất), lọc theo hashtag / nhạc / điểm */
+        /** Video đã chấm điểm của 1 tuần (mặc định tuần mới nhất), lọc theo hashtag / nhạc / điểm / hook / format / nhịp */
         get: {
             parameters: {
                 query?: {
@@ -525,6 +562,9 @@ export interface paths {
                     minScore?: number;
                     includeAds?: boolean;
                     includePhotos?: boolean;
+                    hookType?: string;
+                    format?: string;
+                    pacing?: string;
                     sort?: string;
                     page?: number;
                     pageSize?: number;
@@ -561,7 +601,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Chi tiết 1 video: số liệu theo thời gian, tìm thấy nhờ seed/kênh nào, điểm từng tuần */
+        /** Chi tiết 1 video: số liệu theo thời gian, tìm thấy nhờ seed/kênh nào, điểm từng tuần, phân tích media/hook, nhãn tay */
         get: {
             parameters: {
                 query?: never;
@@ -861,10 +901,256 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/analysis/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Phân tích video tới đâu: MP4 đã tải, đã cắt/nghe, nhịp, đã phân loại, đã gắn nhãn tay, AI đang cắm */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AnalysisStatus"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analysis/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chạy tay: tải MP4 top 10% → ffmpeg + Whisper → AI phân loại (nếu đã cắm) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AnalysisEnqueued"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analysis/taxonomy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bộ nhãn hook/format + lời dặn và khuôn JSON dùng chung cho mọi AI */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Taxonomy"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analysis/accuracy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** AI phân loại đúng bao nhiêu % so với nhãn gắn tay */
+        get: {
+            parameters: {
+                query?: {
+                    promptVersion?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccuracyResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/videos/{id}/label": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Gắn/sửa nhãn tay cho 1 video (để đo độ chính xác AI) */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LabelInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LabelDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        /** Xóa nhãn tay của 1 video */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AccuracyReport: {
+            /** Format: int32 */
+            videos: number;
+            /** Format: int32 */
+            hookCompared: number;
+            /** Format: int32 */
+            hookCorrect: number;
+            /** Format: double */
+            hookAccuracy: null | number;
+            /** Format: int32 */
+            formatCompared: number;
+            /** Format: int32 */
+            formatCorrect: number;
+            /** Format: double */
+            formatAccuracy: null | number;
+            topConfusions: components["schemas"]["Confusion"][];
+        };
+        AccuracyResult: {
+            promptVersion: string;
+            model: null | string;
+            report: components["schemas"]["AccuracyReport"];
+        };
         ActionCheck: {
             allowed: boolean;
             reason: null | string;
@@ -872,6 +1158,52 @@ export interface components {
             nextAllowedAt: null | string;
             /** Format: double */
             estimateUsd: number;
+        };
+        AnalysisDto: {
+            depth: string;
+            model: string;
+            promptVersion: string;
+            hookTypePrimary: null | string;
+            hookTypesSecondary: string[];
+            hookText: null | string;
+            hookTemplate: null | string;
+            hookModality: null | string;
+            format: null | string;
+            shotScale: null | string;
+            pov: null | string;
+            musicRole: null | string;
+            emotion: null | string;
+            ctaType: null | string;
+            productCategory: null | string;
+            onScreenText: null | string;
+            /** Format: double */
+            confidence: null | number;
+            /** Format: date-time */
+            analyzedAt: string;
+        };
+        AnalysisEnqueued: {
+            downloadJobId: string;
+            prepareJobId: string;
+            analyzeJobId: string;
+        };
+        AnalysisStatus: {
+            analyzer: string;
+            model: string;
+            analyzerReady: boolean;
+            promptVersion: string;
+            /** Format: int32 */
+            mp4Files: number;
+            /** Format: int64 */
+            mp4Bytes: number;
+            /** Format: int32 */
+            prepared: number;
+            /** Format: int32 */
+            withSpeech: number;
+            pacing: components["schemas"]["PacingCount"][];
+            /** Format: int32 */
+            analyzed: number;
+            /** Format: int32 */
+            labeled: number;
         };
         ChartPoint: {
             /** Format: date-time */
@@ -897,6 +1229,12 @@ export interface components {
             name: string;
             type: string;
             nullable: boolean;
+        };
+        Confusion: {
+            human: string;
+            ai: string;
+            /** Format: int32 */
+            count: number;
         };
         Enqueued: {
             jobId: string;
@@ -967,6 +1305,17 @@ export interface components {
             /** Format: double */
             score: number;
         };
+        HttpValidationProblemDetails: {
+            type?: null | string;
+            title?: null | string;
+            /** Format: int32 */
+            status?: null | number;
+            detail?: null | string;
+            instance?: null | string;
+            errors?: {
+                [key: string]: string[];
+            };
+        };
         JobStatus: {
             jobId: string;
             state: null | string;
@@ -975,6 +1324,18 @@ export interface components {
             method: null | string;
             result: unknown;
             error: null | string;
+        };
+        LabelDto: {
+            hookTypePrimary: null | string;
+            format: null | string;
+            note: null | string;
+            /** Format: date-time */
+            labeledAt: string;
+        };
+        LabelInput: {
+            hookTypePrimary: null | string;
+            format: null | string;
+            note: null | string;
         };
         LastRun: {
             actor: string;
@@ -985,6 +1346,25 @@ export interface components {
             items: number;
             /** Format: double */
             costUsd: number;
+        };
+        MediaDto: {
+            hasMp4: boolean;
+            /** Format: double */
+            durationS: null | number;
+            /** Format: int32 */
+            cutCount: number;
+            /** Format: double */
+            cutsPerSec: null | number;
+            pacing: null | string;
+            hasAudio: boolean;
+            transcript: null | string;
+            transcript03s: null | string;
+            /** Format: double */
+            speechRatio: null | number;
+            /** Format: int32 */
+            frameCount: number;
+            /** Format: date-time */
+            extractedAt: string;
         };
         Overview: {
             /** Format: int32 */
@@ -1006,6 +1386,11 @@ export interface components {
             ratios: components["schemas"]["Ratios"];
             lastRuns: components["schemas"]["LastRun"][];
             weeks: components["schemas"]["WeekStat"][];
+        };
+        PacingCount: {
+            pacing: string;
+            /** Format: int32 */
+            videos: number;
         };
         Ratios: {
             /** Format: double */
@@ -1150,11 +1535,27 @@ export interface components {
             lastUpdated: null | string;
             freshnessColumn: null | string;
         };
+        Taxonomy: {
+            promptVersion: string;
+            hooks: components["schemas"]["TaxonomyLabel"][];
+            formats: components["schemas"]["TaxonomyLabel"][];
+            systemPrompt: string;
+            jsonSchema: string;
+        };
+        TaxonomyLabel: {
+            slug: string;
+            group: string;
+            vi: string;
+            definition: string;
+        };
         VideoDetail: {
             video: components["schemas"]["VideoItem"];
             snapshots: components["schemas"]["SnapshotDto"][];
             foundBy: components["schemas"]["SourceDto"][];
             scores: components["schemas"]["ScoreDto"][];
+            media: null | components["schemas"]["MediaDto"];
+            analysis: null | components["schemas"]["AnalysisDto"];
+            label: null | components["schemas"]["LabelDto"];
         };
         VideoItem: {
             videoId: string;

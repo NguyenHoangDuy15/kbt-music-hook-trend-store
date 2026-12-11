@@ -18,6 +18,8 @@
     <PackageReference Include="AWSSDK.S3" />
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
+    <PackageReference Include="Whisper.net" />
+    <PackageReference Include="Whisper.net.Runtime" />
   </ItemGroup>
   <ItemGroup>
     <!-- Cho phép project test gọi class internal (mapper, policy) -->

@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ExternalLink, Sparkles } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import { useMemo } from 'react'
 import type { S } from '@/api/client'
 import { useVideo } from '@/api/queries'
@@ -7,7 +7,8 @@ import { VideoFlags } from '@/components/badges'
 import { EChart } from '@/components/EChart'
 import { INK, SERIES } from '@/lib/chart-theme'
 import { TikTokPlayer } from '@/components/media'
-import { Empty, ErrorBox, Loading, Section, Stat } from '@/components/page'
+import { HookPanel } from '@/components/analysis'
+import { ErrorBox, Loading, Section, Stat } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { fmtCompact, fmtDateTime, fmtInt, fmtPct, fmtScore, fmtWeek } from '@/lib/format'
@@ -87,12 +88,7 @@ function VideoPage() {
           </Section>
         </div>
 
-        <Section title="Phân tích hook">
-          <Empty title="Chưa phân tích">
-            <Sparkles className="mx-auto mb-1 size-4" />
-            Bước 7 sẽ cho Claude xem video để chỉ ra câu hook, format, style và video tương tự.
-          </Empty>
-        </Section>
+        <HookPanel videoId={v.videoId} media={data.media} analysis={data.analysis} label={data.label} />
       </div>
     </div>
   )

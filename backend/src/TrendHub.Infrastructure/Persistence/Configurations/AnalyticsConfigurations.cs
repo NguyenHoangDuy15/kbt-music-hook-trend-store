@@ -41,6 +41,27 @@ internal sealed class VideoAnalysisConfig : IEntityTypeConfiguration<VideoAnalys
     }
 }
 
+internal sealed class VideoMediaFeatureConfig : IEntityTypeConfiguration<VideoMediaFeature>
+{
+    public void Configure(EntityTypeBuilder<VideoMediaFeature> b)
+    {
+        b.ToTable("video_media_feature", Schemas.Analytics);
+        b.HasKey(x => x.VideoId);                               // 1 video 1 dòng (chạy lại = ghi đè)
+        b.HasOne<Video>().WithMany().HasForeignKey(x => x.VideoId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => x.Pacing);
+    }
+}
+
+internal sealed class VideoLabelConfig : IEntityTypeConfiguration<VideoLabel>
+{
+    public void Configure(EntityTypeBuilder<VideoLabel> b)
+    {
+        b.ToTable("video_label", Schemas.Analytics);
+        b.HasKey(x => x.VideoId);
+        b.HasOne<Video>().WithMany().HasForeignKey(x => x.VideoId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class HookEmbeddingConfig : IEntityTypeConfiguration<HookEmbedding>
 {
     public void Configure(EntityTypeBuilder<HookEmbedding> b)

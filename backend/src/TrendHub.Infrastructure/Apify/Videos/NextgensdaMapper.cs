@@ -71,7 +71,10 @@ internal static class NextgensdaMapper
             },
             MusicAuthor: Str(item, "musicAuthor", "music.authorName", "musicMeta.musicAuthor"),
             MusicDurationS: Int(item, "musicDuration", "music.duration", "musicMeta.duration"),
-            MusicOriginal: Bool(item, "musicOriginal", "music.original", "musicMeta.musicOriginal"));
+            MusicOriginal: Bool(item, "musicOriginal", "music.original", "musicMeta.musicOriginal"),
+            // videoPlayUrl trước: thử 20 video thật 11/12/2026 → 18 trả video/mp4 (2 còn lại là bài ảnh → audio/mp4);
+            // videoDownloadUrl thì 9/20 lỗi (403/404/302).
+            PlayUrl: Str(item, "videoPlayUrl", "videoDownloadUrl", "videoUrl"));
     }
 
     /// <summary>

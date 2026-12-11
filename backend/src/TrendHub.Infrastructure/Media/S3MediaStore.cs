@@ -64,5 +64,8 @@ public sealed class S3MediaStore : IMediaStore, IDisposable
         }
     }
 
+    // S3 DeleteObject với key không tồn tại vẫn trả 204 → đúng ý "không lỗi"
+    public Task DeleteAsync(string key, CancellationToken ct) => _s3.DeleteObjectAsync(_bucket, key, ct);
+
     public void Dispose() => _s3.Dispose();
 }
