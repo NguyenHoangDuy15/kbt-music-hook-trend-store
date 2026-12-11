@@ -841,6 +841,46 @@
         }
       }
     },
+    "/api/analysis/classify": {
+      "post": {
+        "tags": [
+          "Analysis"
+        ],
+        "summary": "Chạy AI phân loại hook cho tối đa N video đã có khung hình (tốn tiền nếu AI trả phí)",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassifyEnqueued"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassifyRefused"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/analysis/taxonomy": {
       "get": {
         "tags": [
@@ -1222,6 +1262,7 @@
           "analyzer",
           "model",
           "analyzerReady",
+          "notReadyReason",
           "promptVersion",
           "mp4Files",
           "mp4Bytes",
@@ -1229,7 +1270,9 @@
           "withSpeech",
           "pacing",
           "analyzed",
-          "labeled"
+          "labeled",
+          "pendingFull",
+          "estimatedUsdPerVideo"
         ],
         "type": "object",
         "properties": {
@@ -1241,6 +1284,12 @@
           },
           "analyzerReady": {
             "type": "boolean"
+          },
+          "notReadyReason": {
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "promptVersion": {
             "type": "string"
@@ -1274,6 +1323,14 @@
           "labeled": {
             "type": "integer",
             "format": "int32"
+          },
+          "pendingFull": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "estimatedUsdPerVideo": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -1307,6 +1364,38 @@
           },
           "isNew": {
             "type": "boolean"
+          }
+        }
+      },
+      "ClassifyEnqueued": {
+        "required": [
+          "jobId",
+          "videos",
+          "estimateUsd"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "videos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "estimateUsd": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "ClassifyRefused": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
           }
         }
       },

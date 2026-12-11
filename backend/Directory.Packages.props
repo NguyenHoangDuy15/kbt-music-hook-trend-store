@@ -31,6 +31,8 @@
     <!-- Bước 7: Whisper chạy trên máy (MIT, bọc whisper.cpp). Runtime = thư viện native cho macOS/Linux/Windows -->
     <PackageVersion Include="Whisper.net" Version="1.9.1" />
     <PackageVersion Include="Whisper.net.Runtime" Version="1.9.1" />
+    <!-- Bước 7: SDK chính thức của Anthropic (Claude API), dùng cho phích cắm "claude" -->
+    <PackageVersion Include="Anthropic" Version="13.20.0" />
     <PackageVersion Include="Hangfire.Core" Version="1.8.25" />
     <PackageVersion Include="Hangfire.NetCore" Version="1.8.25" />
     <PackageVersion Include="Hangfire.AspNetCore" Version="1.8.25" />

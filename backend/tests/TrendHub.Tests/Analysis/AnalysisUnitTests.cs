@@ -50,6 +50,23 @@ public sealed class AnalysisUnitTests
         Assert.Equal(HookTaxonomy.Hooks.Count + 1, hooks.Count);   // + "other"
         Assert.Contains("other", hooks);
         Assert.Contains("callout_stop_scroll", HookPrompt.System);
+
+        // Trường có thể null viết bằng anyOf [..., {"type":"null"}] (không dùng mảng "type"), dạng Claude chắc chắn nhận
+        var pov = root.GetProperty("properties").GetProperty("pov").GetProperty("anyOf");
+        Assert.Equal("null", pov[1].GetProperty("type").GetString());
+        Assert.Contains("first_person", pov[0].GetProperty("enum").EnumerateArray().Select(x => x.GetString()));
+        Assert.DoesNotContain("\"type\":[", HookPrompt.JsonSchema);
+    }
+
+    [Fact]
+    public void Claude_plug_without_key_is_not_ready_and_never_calls()
+    {
+        var ai = new TrendHub.Infrastructure.Analysis.ClaudeHookAnalyzer(
+            new FixedMonitor(new TrendHub.Infrastructure.Analysis.ClaudeOptions { ApiKey = " " }),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<TrendHub.Infrastructure.Analysis.ClaudeHookAnalyzer>.Instance);
+        Assert.Equal(("claude", "claude-haiku-5-5", false), (ai.Name, ai.Model, ai.IsReady));
+        Assert.Contains("ApiKey", ai.NotReadyReason);
+        Assert.Equal(0.002m, ai.EstimatedUsdPerVideo);
     }
 
     [Fact]
@@ -121,5 +138,13 @@ public sealed class AnalysisUnitTests
         Assert.Equal((3, 2, 0.667), (report.FormatCompared, report.FormatCorrect, report.FormatAccuracy!.Value));
         Assert.Equal(new Confusion("pov", "storytime", 2), report.TopConfusions.Single());
         Assert.Null(HookAccuracy.Compute([]).HookAccuracy);
+    }
+
+    private sealed class FixedMonitor(TrendHub.Infrastructure.Analysis.ClaudeOptions value)
+        : Microsoft.Extensions.Options.IOptionsMonitor<TrendHub.Infrastructure.Analysis.ClaudeOptions>
+    {
+        public TrendHub.Infrastructure.Analysis.ClaudeOptions CurrentValue => value;
+        public TrendHub.Infrastructure.Analysis.ClaudeOptions Get(string? name) => value;
+        public IDisposable? OnChange(Action<TrendHub.Infrastructure.Analysis.ClaudeOptions, string?> listener) => null;
     }
 }

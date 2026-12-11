@@ -42,7 +42,11 @@ public sealed record HookResult(
     string? OnScreenText,
     double? Confidence,
     /// <summary>Nguyên văn JSON AI trả (lưu vào video_analysis.raw_json để soát lại).</summary>
-    string RawJson);
+    string RawJson,
+    /// <summary>Token đã dùng và tiền đã tốn cho lần gọi này (phích miễn phí để 0).</summary>
+    long InputTokens = 0,
+    long OutputTokens = 0,
+    decimal CostUsd = 0);
 
 /// <summary>
 /// "Ổ CẮM" cho AI phân loại hook. Mỗi nhà cung cấp (Claude, Gemini, model chạy máy...) là 1 "phích cắm"
@@ -59,6 +63,12 @@ public interface IHookAnalyzer
 
     /// <summary>Đã đủ cấu hình (có key...) để gọi chưa.</summary>
     bool IsReady { get; }
+
+    /// <summary>Lý do chưa sẵn sàng (vd "thiếu key"), để hiện trên web. Null khi đã sẵn sàng.</summary>
+    string? NotReadyReason { get; }
+
+    /// <summary>Ước tính USD cho 1 video có khung hình (để hộp thoại xác nhận báo trước chi phí).</summary>
+    decimal EstimatedUsdPerVideo { get; }
 
     /// <summary>Phân loại 1 video. Lỗi tạm thời (mạng, hết lượt) → ném exception; service đếm là Failed rồi đi tiếp.</summary>
     Task<HookResult> AnalyzeAsync(HookInput input, CancellationToken ct);

@@ -86,12 +86,15 @@ public sealed class MediaAnalysisPipelineTests(PostgresFixture pg) : IAsyncLifet
         public string Name => "fake";
         public string Model => "fake-1";
         public bool IsReady => true;
+        public string? NotReadyReason => null;
+        public decimal EstimatedUsdPerVideo => 0.001m;
         public Task<HookResult> AnalyzeAsync(HookInput input, CancellationToken ct)
         {
             Inputs.Add(input);
             if (input.VideoId == "v5") throw new HttpRequestException("hết lượt");   // AI lỗi 1 video → đi tiếp
             return Task.FromResult(new HookResult("Bold Claim", ["question", "made_up"], "Stop scrolling", "Stop [action]",
-                "SPOKEN", "Podcast", "closeup", null, "background", "informative", "buy", "beauty", "DRY SKIN?", 1.4, "{}"));
+                "SPOKEN", "Podcast", "closeup", null, "background", "informative", "buy", "beauty", "DRY SKIN?", 1.4, "{}",
+                InputTokens: 100, OutputTokens: 10, CostUsd: 0.001m));
         }
     }
 
@@ -186,7 +189,7 @@ public sealed class MediaAnalysisPipelineTests(PostgresFixture pg) : IAsyncLifet
         {
             // 1 video sâu (v1) + 4 video metadata (v2..v5 theo hạng; v5 lỗi)
             var r = await Analyze(db, store, ai, clock, metadata: 4).RunAsync(CancellationToken.None);
-            Assert.Equal(new HookAnalyzeSummary("fake", true, 1, 4, 4, 1, null), r);
+            Assert.Equal(new HookAnalyzeSummary("fake", true, 1, 4, 4, 1, "Lỗi đầu tiên: hết lượt", 400, 40, 0.004m), r);   // cộng tiền 4 video thành công
 
             var full = ai.Inputs.Single(i => i.Depth == AnalysisDepth.Full);
             Assert.Equal(("v1", 2, "Stop scrolling buy now"), (full.VideoId, full.Frames.Count, full.Transcript));

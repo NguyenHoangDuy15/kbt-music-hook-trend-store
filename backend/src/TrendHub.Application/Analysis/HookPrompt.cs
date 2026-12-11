@@ -73,12 +73,11 @@ public static class HookPrompt
     {
         static JsonObject Enum(IEnumerable<string> values) =>
             new() { ["type"] = "string", ["enum"] = new JsonArray(values.Select(v => (JsonNode)v).ToArray()) };
-        static JsonObject NullableString() => new() { ["type"] = new JsonArray("string", "null") };
-        static JsonObject NullableEnum(IEnumerable<string> values) => new()
-        {
-            ["type"] = new JsonArray("string", "null"),
-            ["enum"] = new JsonArray(values.Select(v => (JsonNode)v).Append(null).ToArray()),
-        };
+        // "Có thể null" viết bằng anyOf [kiểu, null]: dạng structured outputs của Claude chắc chắn nhận.
+        static JsonObject OrNull(JsonObject schema) =>
+            new() { ["anyOf"] = new JsonArray(schema, new JsonObject { ["type"] = "null" }) };
+        static JsonObject NullableString() => OrNull(new JsonObject { ["type"] = "string" });
+        static JsonObject NullableEnum(IEnumerable<string> values) => OrNull(Enum(values));
 
         var hooks = HookTaxonomy.Hooks.Select(h => h.Slug).Append(HookTaxonomy.Other).ToArray();
         var formats = HookTaxonomy.Formats.Select(f => f.Slug).Append(HookTaxonomy.Other).ToArray();

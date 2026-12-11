@@ -1,16 +1,25 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Film, Gauge, Mic, Play, Plug, Tag } from 'lucide-react'
+import { Film, Gauge, Loader2, Mic, Play, Plug, Sparkles, Tag } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { api, type S, unwrap } from '@/api/client'
+import { ApiError, api, type S, unwrap } from '@/api/client'
 import { useAccuracy, useAnalysisStatus, useJob, useSaveLabel, useTaxonomy } from '@/api/queries'
 import { Empty, ErrorBox, Loading, Section, Stat } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { fmtDateTime, fmtInt, fmtPct, timeAgo } from '@/lib/format'
-import { isJobFinished } from '@/lib/jobs'
+import { fmtDateTime, fmtInt, fmtPct, fmtUsd, timeAgo } from '@/lib/format'
+import { isJobFinished, resultNumber } from '@/lib/jobs'
 import { PACING } from '@/lib/labels'
 
 // Bước 7: khối "Phân tích hook" ở trang video + khối trạng thái ở trang Lịch sử chạy.
@@ -223,9 +232,12 @@ export function AnalysisSection() {
       title="Phân tích video (Bước 7)"
       description="Top 10% video mỗi tuần: tải MP4 → ffmpeg cắt 6 khung hình 0–3s + đếm cắt cảnh → Whisper nghe lời. Chạy trên máy, không tốn tiền."
       actions={
-        <Button size="sm" onClick={run} disabled={jobId != null}>
-          <Play /> {jobId ? 'Đang chạy…' : 'Chạy phân tích'}
-        </Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={run} disabled={jobId != null}>
+            <Play /> {jobId ? 'Đang chạy…' : 'Chạy phân tích'}
+          </Button>
+          <ClassifyButton status={s} />
+        </div>
       }
     >
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -233,7 +245,9 @@ export function AnalysisSection() {
         <Stat label="Đã cắt + nghe" value={fmtInt(s.prepared)} hint={`${fmtInt(s.withSpeech)} video có lời nói`} />
         <Stat label="Nhịp nhanh / vừa / chậm" value={`${pace('Fast')} / ${pace('Medium')} / ${pace('Slow')}`} hint="số lần cắt cảnh mỗi giây" />
         <Stat label="AI đang gắn" value={s.analyzerReady ? s.analyzer : 'Chưa gắn'}
-          hint={s.analyzerReady ? `${s.model} · ${fmtInt(s.analyzed)} video` : 'ổ cắm trống → bỏ qua bước phân loại'} />
+          hint={s.analyzerReady
+            ? `${s.model} · ${fmtInt(s.analyzed)} video đã phân loại · ${fmtInt(s.pendingFull)} chờ`
+            : (s.notReadyReason ?? 'ổ cắm trống → bỏ qua bước phân loại')} />
         <Stat label="Nhãn tay" value={fmtInt(s.labeled)} hint="cần ~50 để đo độ chính xác" />
       </div>
       <div className="mt-4 rounded-md border p-3 text-sm">
@@ -258,5 +272,104 @@ export function AnalysisSection() {
         )}
       </div>
     </Section>
+  )
+}
+
+/**
+ * Nút TỐN TIỀN "Chạy AI phân loại": gửi N video đã có khung hình cho AI đang cắm (vd Claude Haiku).
+ * Bấm → hộp thoại chọn số video + chi phí ước tính → xác nhận → theo dõi job → toast số video + tiền thật đã tốn.
+ */
+function ClassifyButton({ status }: { status: S['AnalysisStatus'] }) {
+  const qc = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [count, setCount] = useState('5')
+  const [sending, setSending] = useState(false)
+  const [jobId, setJobId] = useState<string | null>(null)
+  const job = useJob(jobId)
+  const pending = status.pendingFull
+  const options = [...new Set([5, 20, pending].filter((n) => n > 0 && n <= pending))].sort((a, b) => a - b)
+  const n = Math.min(Number(count), pending)
+
+  useEffect(() => {
+    if (!jobId || !isJobFinished(job.data?.state)) return
+    const r = job.data?.result
+    const note = r && typeof r === 'object' && 'Note' in r && r.Note ? String(r.Note) : null
+    const summary = `${resultNumber(r, 'Analyzed')} xong · ${resultNumber(r, 'Failed')} lỗi · tốn ${fmtUsd(resultNumber(r, 'CostUsd'), 4)}`
+    if (job.data?.state !== 'Succeeded') toast.error('AI phân loại lỗi', { description: job.data?.error ?? undefined })
+    else if (resultNumber(r, 'Failed') > 0)
+      // Hiện nguyên lý do lỗi đầu tiên (vd "Claude API 400: ...") để khỏi phải đọc log Worker
+      toast.warning(`AI phân loại có lỗi: ${summary}`, { description: note ?? undefined, duration: 60_000, closeButton: true })
+    else
+      toast.success(`AI đã phân loại ${resultNumber(r, 'Analyzed')} video`, {
+        description: `${summary} · mở trang video để xem nhãn AI`,
+      })
+    void qc.invalidateQueries({ queryKey: ['analysis'] })
+    void qc.invalidateQueries({ queryKey: ['video'] })
+    // Đồng bộ với job Hangfire vừa xong → tắt theo dõi.
+    // oxlint-disable-next-line react/set-state-in-effect
+    setJobId(null)
+  }, [jobId, job.data, qc])
+
+  async function confirm() {
+    setSending(true)
+    try {
+      const { data, error, response } = await api.POST('/api/analysis/classify', { params: { query: { limit: n } } })
+      if (!response.ok) throw new ApiError(response.status, error)
+      setJobId(data!.jobId)
+      toast.info(`Đang gửi ${data!.videos} video cho ${status.model}…`, { description: 'Khoảng 3–5 giây mỗi video' })
+      setOpen(false)
+    } catch (e) {
+      const reason = e instanceof ApiError && e.status === 409 ? (e.body as S['ClassifyRefused']).reason : null
+      toast.error(reason ?? (e instanceof Error ? e.message : 'Lỗi không rõ'))
+      setOpen(false)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const disabled = !status.analyzerReady || pending === 0 || jobId != null
+  return (
+    <>
+      <Button size="sm" onClick={() => setOpen(true)} disabled={disabled}
+        title={!status.analyzerReady ? (status.notReadyReason ?? 'Chưa gắn AI') : pending === 0 ? 'Không còn video chờ phân loại' : undefined}>
+        {jobId ? <Loader2 className="animate-spin" /> : <Sparkles />}
+        {jobId ? 'AI đang chạy…' : 'Chạy AI phân loại'}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Chạy AI phân loại hook?</DialogTitle>
+            <DialogDescription>
+              Gửi 6 khung hình + lời nói 5 giây đầu + caption của mỗi video cho <b>{status.model}</b>. AI trả về kiểu hook,
+              format, câu hook… và lưu lại để so với nhãn tay của bạn.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex items-center gap-2 text-sm">
+            Số video:
+            <Select value={String(n)} onValueChange={setCount}>
+              <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {options.map((o) => (
+                  <SelectItem key={o} value={String(o)}>{o === pending ? `Tất cả (${o})` : `${o} video`}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <span className="text-muted-foreground">còn {fmtInt(pending)} video chờ</span>
+          </div>
+          <div className="rounded-lg bg-muted p-3 text-sm">
+            Chi phí ước tính khoảng <b>{fmtUsd(n * status.estimatedUsdPerVideo, 3)}</b> (≈ {fmtUsd(status.estimatedUsdPerVideo, 4)}/video),
+            trừ vào tài khoản Claude API, không tính vào ngân sách Apify. Số tiền thật hiện ở thông báo khi chạy xong.
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Hủy</Button>
+            </DialogClose>
+            <Button onClick={confirm} disabled={sending || n <= 0}>
+              {sending && <Loader2 className="animate-spin" />} Chạy (tốn tiền)
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }

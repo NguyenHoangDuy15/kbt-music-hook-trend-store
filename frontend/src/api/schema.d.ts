@@ -973,6 +973,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/analysis/classify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chạy AI phân loại hook cho tối đa N video đã có khung hình (tốn tiền nếu AI trả phí) */
+        post: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClassifyEnqueued"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClassifyRefused"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/analysis/taxonomy": {
         parameters: {
             query?: never;
@@ -1190,6 +1237,7 @@ export interface components {
             analyzer: string;
             model: string;
             analyzerReady: boolean;
+            notReadyReason: null | string;
             promptVersion: string;
             /** Format: int32 */
             mp4Files: number;
@@ -1204,6 +1252,10 @@ export interface components {
             analyzed: number;
             /** Format: int32 */
             labeled: number;
+            /** Format: int32 */
+            pendingFull: number;
+            /** Format: double */
+            estimatedUsdPerVideo: number;
         };
         ChartPoint: {
             /** Format: date-time */
@@ -1214,6 +1266,16 @@ export interface components {
             /** Format: int32 */
             rankChange: null | number;
             isNew: boolean;
+        };
+        ClassifyEnqueued: {
+            jobId: string;
+            /** Format: int32 */
+            videos: number;
+            /** Format: double */
+            estimateUsd: number;
+        };
+        ClassifyRefused: {
+            reason: string;
         };
         CollectAccepted: {
             jobId: string;

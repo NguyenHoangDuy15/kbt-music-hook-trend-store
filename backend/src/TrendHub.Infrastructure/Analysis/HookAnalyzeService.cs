@@ -10,7 +10,8 @@ using TrendHub.Infrastructure.Persistence;
 namespace TrendHub.Infrastructure.Analysis;
 
 public sealed record HookAnalyzeSummary(
-    string Analyzer, bool Ready, int FullCandidates, int MetadataCandidates, int Analyzed, int Failed, string? Note);
+    string Analyzer, bool Ready, int FullCandidates, int MetadataCandidates, int Analyzed, int Failed, string? Note,
+    long InputTokens = 0, long OutputTokens = 0, decimal CostUsd = 0);
 
 /// <summary>
 /// Gửi video cho AI qua "ổ cắm" IHookAnalyzer rồi lưu analytics.video_analysis.
@@ -23,24 +24,27 @@ public sealed class HookAnalyzeService(
     TrendHubDbContext db, IMediaStore store, IHookAnalyzer analyzer, IOptions<AnalysisOptions> options,
     TimeProvider clock, ILogger<HookAnalyzeService> log)
 {
-    public async Task<HookAnalyzeSummary> RunAsync(CancellationToken ct)
+    public Task<HookAnalyzeSummary> RunAsync(CancellationToken ct) => RunAsync(limit: null, ct);
+
+    /// <summary>limit: chỉ phân tích tối đa N video có khung hình (nút "chạy thử" trên web), bỏ phần metadata.</summary>
+    public async Task<HookAnalyzeSummary> RunAsync(int? limit, CancellationToken ct)
     {
         var o = options.Value;
         var version = HookTaxonomy.PromptVersion;
         if (!analyzer.IsReady)
         {
-            var note = $"Chưa gắn AI (Analysis:Analyzer = \"{analyzer.Name}\") → bỏ qua phân loại hook. Phần miễn phí vẫn chạy.";
+            var note = $"Chưa gắn AI (Analysis:Analyzer = \"{analyzer.Name}\"{(analyzer.NotReadyReason is { } why ? ", " + why : "")}) → bỏ qua phân loại hook. Phần miễn phí vẫn chạy.";
             log.LogInformation("{Note}", note);
             return new HookAnalyzeSummary(analyzer.Name, false, 0, 0, 0, 0, note);
         }
 
         var full = await db.VideoMediaFeatures
             .Where(f => !db.VideoAnalyses.Any(a => a.VideoId == f.VideoId && a.Depth == AnalysisDepth.Full && a.PromptVersion == version))
-            .OrderByDescending(f => f.ExtractedAt).Take(o.AnalyzeMaxPerRun).ToListAsync(ct);
+            .OrderByDescending(f => f.ExtractedAt).Take(Math.Min(limit ?? int.MaxValue, o.AnalyzeMaxPerRun)).ToListAsync(ct);
 
         var week = await db.VideoScores.MaxAsync(s => (DateOnly?)s.Week, ct);
         var metaIds = new List<string>();
-        var metaLimit = Math.Min(o.MetadataMaxPerRun, o.AnalyzeMaxPerRun - full.Count);
+        var metaLimit = limit is null ? Math.Min(o.MetadataMaxPerRun, o.AnalyzeMaxPerRun - full.Count) : 0;
         if (week is not null && metaLimit > 0)
             metaIds = await db.VideoScores
                 .Where(s => s.Week == week && s.Rank != null
@@ -49,24 +53,32 @@ public sealed class HookAnalyzeService(
                 .OrderBy(s => s.Rank).Take(metaLimit).Select(s => s.VideoId).ToListAsync(ct);
 
         int analyzed = 0, failed = 0;
+        var usage = new Usage();
         foreach (var f in full)
-            if (await AnalyzeOneAsync(f.VideoId, AnalysisDepth.Full, f, ct)) analyzed++; else failed++;
+            if (await AnalyzeOneAsync(f.VideoId, AnalysisDepth.Full, f, usage, ct)) analyzed++; else failed++;
         foreach (var id in metaIds)
-            if (await AnalyzeOneAsync(id, AnalysisDepth.Metadata, null, ct)) analyzed++; else failed++;
+            if (await AnalyzeOneAsync(id, AnalysisDepth.Metadata, null, usage, ct)) analyzed++; else failed++;
 
-        var summary = new HookAnalyzeSummary(analyzer.Name, true, full.Count, metaIds.Count, analyzed, failed, null);
-        log.LogInformation("Phân tích hook ({Analyzer}/{Model}): {Analyzed} xong, {Failed} lỗi (sâu {Full}, metadata {Meta})",
-            analyzer.Name, analyzer.Model, analyzed, failed, full.Count, metaIds.Count);
+        var errorNote = usage.FirstError is { } err ? $"Lỗi đầu tiên: {err}" : null;
+        var summary = new HookAnalyzeSummary(analyzer.Name, true, full.Count, metaIds.Count, analyzed, failed, errorNote,
+            usage.Input, usage.Output, Math.Round(usage.Cost, 4));
+        log.LogInformation("Phân tích hook ({Analyzer}/{Model}): {Analyzed} xong, {Failed} lỗi (sâu {Full}, metadata {Meta}), tốn ${Cost}",
+            analyzer.Name, analyzer.Model, analyzed, failed, full.Count, metaIds.Count, summary.CostUsd);
         return summary;
     }
 
     /// <summary>Phân tích + lưu 1 video. Lưu ngay từng video: AI lỗi giữa chừng không mất kết quả đã có.</summary>
-    private async Task<bool> AnalyzeOneAsync(string videoId, AnalysisDepth depth, VideoMediaFeature? feature, CancellationToken ct)
+    private sealed class Usage { public long Input; public long Output; public decimal Cost; public string? FirstError; }
+
+    private async Task<bool> AnalyzeOneAsync(string videoId, AnalysisDepth depth, VideoMediaFeature? feature, Usage usage, CancellationToken ct)
     {
         try
         {
             var input = await BuildInputAsync(videoId, depth, feature, ct);
             var r = await analyzer.AnalyzeAsync(input, ct);
+            usage.Input += r.InputTokens;   // đã gọi AI là đã tốn tiền, kể cả khi lưu lỗi sau đó
+            usage.Output += r.OutputTokens;
+            usage.Cost += r.CostUsd;
             db.VideoAnalyses.Add(new VideoAnalysis
             {
                 VideoId = videoId,
@@ -100,6 +112,7 @@ public sealed class HookAnalyzeService(
         {
             db.ChangeTracker.Clear();   // bỏ dòng lỗi để lần lưu video sau không kéo theo nó
             log.LogWarning("Phân tích hook lỗi {VideoId}: {Error}", videoId, e.Message);
+            usage.FirstError ??= e.Message;   // hiện trên web (toast) để khỏi phải đọc log
             return false;
         }
     }
@@ -136,6 +149,8 @@ public sealed class NoHookAnalyzer : IHookAnalyzer
     public string Name => "none";
     public string Model => "none";
     public bool IsReady => false;
+    public string? NotReadyReason => null;
+    public decimal EstimatedUsdPerVideo => 0;
     public Task<HookResult> AnalyzeAsync(HookInput input, CancellationToken ct) =>
         throw new InvalidOperationException("Chưa gắn AI phân loại hook (Analysis:Analyzer = \"none\").");
 }

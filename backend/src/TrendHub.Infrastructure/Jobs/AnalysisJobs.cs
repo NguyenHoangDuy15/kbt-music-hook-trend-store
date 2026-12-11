@@ -32,6 +32,12 @@ public sealed class HookAnalyzeJob(HookAnalyzeService service)
     [DisableConcurrentExecution(timeoutInSeconds: 60 * 60)]
     [DisplayName("Phân loại hook (AI)")]
     public Task<HookAnalyzeSummary> RunAsync(CancellationToken ct) => service.RunAsync(ct);
+
+    /// <summary>Nút "Chạy AI" trên web: chỉ phân loại tối đa <paramref name="limit"/> video có khung hình.</summary>
+    [AutomaticRetry(Attempts = 0)]
+    [DisableConcurrentExecution(timeoutInSeconds: 60 * 60)]
+    [DisplayName("Phân loại hook (AI, tối đa {0} video)")]
+    public Task<HookAnalyzeSummary> RunLimitedAsync(int limit, CancellationToken ct) => service.RunAsync(limit, ct);
 }
 
 /// <summary>Hằng ngày: xóa MP4 + khung hình quá hạn giữ.</summary>

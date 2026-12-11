@@ -71,12 +71,46 @@ Mở 1 video top 10% trên web, chọn nhãn rồi bấm "Lưu nhãn". Số "Nh�
 | Trang video ghi "Chưa tải video về" | Video không thuộc top 10% của tuần, hoặc link đã hết hạn |
 | Lần đầu cắt rất lâu | Đang tải model Whisper ~140 MB (xem log Worker) |
 | Transcript sai chữ | `base.en` nhỏ và chỉ nghe tiếng Anh. Đổi model lớn hơn (`small.en`) trong `WhisperTranscriber` nếu cần |
-| `Analysis:Analyzer = "x" chưa có phích cắm` | Chỉ có `"none"`. Phích Claude/Gemini sẽ thêm khi chọn AI |
+| `Analysis:Analyzer = "x" chưa có phích cắm` | Giá trị hợp lệ: `"none"`, `"claude"` |
+| Ô "AI đang gắn" ghi "thiếu Anthropic:ApiKey" | Chưa nạp key (xem phần Claude bên dưới). Nạp xong phải **khởi động lại Api + Worker** |
+| AI báo `Claude API 400: (không có nội dung)` | Key bị dán sai (dán nhiều lần, dính ký tự lạ). Nạp lại, **dán đúng 1 lần** rồi Enter |
+| AI báo `Claude API 401` | Key không hợp lệ: tạo key mới ở console.anthropic.com → API Keys |
+| AI báo `Claude API 400 ... credit balance is too low` | Tài khoản API chưa nạp tiền (Billing) |
+| Đã sửa code mà thông báo vẫn như cũ | Đang chạy **2 Worker** (job rơi vào Worker cũ). Chỉ giữ 1 cửa sổ Worker |
 
-## Còn lại của Bước 7 (chờ quyết định)
-1. Chọn AI (Claude Haiku / Gemini / khác), xem so sánh trong cuộc trao đổi Bước 7.
-2. Viết phích cắm cho AI đó, thử 20 video, đọc tay JSON, chỉnh prompt.
-3. Gắn tay 50 video → xem "Độ chính xác của AI" ở trang Lịch sử chạy.
+## Phích cắm Claude (phần 2)
+"Ổ cắm" AI giờ có phích `claude` (`ClaudeHookAnalyzer.cs`, SDK chính thức `Anthropic` 13.20.0):
+- Model **Claude Haiku 5.5** (`claude-haiku-5-5`), effort `low`.
+- Mỗi video gửi 6 khung hình JPEG + lời nói 5s + caption/hashtag/nhạc.
+- **Structured outputs** (`output_config.format`): API buộc câu trả lời đúng khuôn `HookPrompt.JsonSchema` → không phải đoán/cắt JSON. Trường có thể null viết bằng `anyOf [..., {"type":"null"}]`.
+- Mỗi lần gọi đọc `usage` → cộng token + tiền vào kết quả job (`InputTokens`, `OutputTokens`, `CostUsd`).
+- Lỗi API ghi rõ mã + lời giải thích của Anthropic; lỗi đầu tiên hiện ngay trên thông báo của web.
+
+### Nạp key (chỉ làm 1 lần, trong terminal của bạn)
+```bash
+cd backend
+printf "Dán Claude key rồi Enter: "; read -rs K; echo; dotnet user-secrets set "Anthropic:ApiKey" "$K" --project src/TrendHub.Worker; unset K
+```
+Dán **1 lần** (màn hình không hiện gì là bình thường) → Enter → khởi động lại Api + Worker.
+Worker phải chạy trong **terminal của bạn**: môi trường sandbox của trợ lý AI chặn mọi yêu cầu mang key thật.
+
+### Chạy
+Trang **Lịch sử chạy** → nút đen **"Chạy AI phân loại"** → chọn 5 / 20 / tất cả → **"Chạy (tốn tiền)"**.
+API: `POST /api/analysis/classify?limit=5` (409 nếu chưa có key hoặc không còn video chờ).
+Khi đã bật `claude`, nút "Chạy phân tích" và chuỗi hằng tuần cũng tự phân loại (trần `AnalyzeMaxPerRun` = 300 video).
+
+### Kết quả thật (11/12/2026)
+| | |
+|---|---|
+| Video phân loại | 34/34 (thử 5, rồi 5, rồi 24), 0 lỗi |
+| Token trung bình / video | ~6.200 vào, ~250 ra |
+| Tiền | **$0,0169** cho 34 video ≈ **$0,0005/video** (~$0,15 cho 300 video/tuần) |
+| Thời gian | ~2,5 giây / video |
+| So với 7 nhãn tay | Format đúng 4/7, kiểu hook đúng 0/7 (3/7 nhãn tay là "Khác"; còn lại nhầm cặp gần nghĩa: question ↔ curiosity_gap, callout_stop_scroll ↔ bold_claim) |
+
+## Còn lại của Bước 7
+1. Gắn tay đủ 34 video (video chọn "Khác" thì ghi rõ hook thật vào Ghi chú).
+2. Đọc bảng nhầm lẫn → sửa định nghĩa nhãn (prompt `hook-v2`) → chạy lại 34 video (~$0,02) → so v1 với v2.
 
 ## Bài tập
 1. Đổi `FrameCount` thành 9 trong `appsettings.json` của Worker, tăng `FfmpegExtractor.Version` thành `ff-v3`, chạy lại phân tích. Trang video hiện mấy khung hình?

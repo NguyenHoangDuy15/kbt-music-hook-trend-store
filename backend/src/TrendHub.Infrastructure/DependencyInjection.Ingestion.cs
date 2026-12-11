@@ -107,9 +107,14 @@ public static class DependencyInjectionIngestion
             case "none":
                 services.AddSingleton<IHookAnalyzer, NoHookAnalyzer>();
                 break;
+            case "claude":
+                // Thiếu key không làm sập app: IsReady = false → job bỏ qua, web báo "thiếu key".
+                services.Configure<ClaudeOptions>(config.GetSection(ClaudeOptions.Section));
+                services.AddSingleton<IHookAnalyzer, ClaudeHookAnalyzer>();   // 1 client HTTP cho cả app
+                break;
             default:
                 throw new InvalidOperationException(
-                    $"Analysis:Analyzer = \"{name}\" chưa có phích cắm. Giá trị hợp lệ hiện tại: \"none\".");
+                    $"Analysis:Analyzer = \"{name}\" chưa có phích cắm. Giá trị hợp lệ hiện tại: \"none\", \"claude\".");
         }
     }
 

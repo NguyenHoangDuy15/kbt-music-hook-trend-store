@@ -16,9 +16,11 @@ public static class AnalysisEndpoints
 {
     public record PacingCount(string Pacing, int Videos);
     public record AnalysisStatus(
-        string Analyzer, string Model, bool AnalyzerReady, string PromptVersion,
+        string Analyzer, string Model, bool AnalyzerReady, string? NotReadyReason, string PromptVersion,
         int Mp4Files, long Mp4Bytes, int Prepared, int WithSpeech, PacingCount[] Pacing,
-        int Analyzed, int Labeled);
+        int Analyzed, int Labeled, int PendingFull, decimal EstimatedUsdPerVideo);
+    public record ClassifyEnqueued(string JobId, int Videos, decimal EstimateUsd);
+    public record ClassifyRefused(string Reason);
     public record AnalysisEnqueued(string DownloadJobId, string PrepareJobId, string AnalyzeJobId);
     public record TaxonomyLabel(string Slug, string Group, string Vi, string Definition);
     public record Taxonomy(string PromptVersion, TaxonomyLabel[] Hooks, TaxonomyLabel[] Formats, string SystemPrompt, string JsonSchema);
@@ -38,13 +40,15 @@ public static class AnalysisEndpoints
             var pacing = await db.VideoMediaFeatures.Where(f => f.Pacing != null).GroupBy(f => f.Pacing)
                 .Select(x => new { x.Key, Count = x.Count() }).ToListAsync(ct);
             return new AnalysisStatus(
-                analyzer.Name, analyzer.Model, analyzer.IsReady, version,
+                analyzer.Name, analyzer.Model, analyzer.IsReady, analyzer.NotReadyReason, version,
                 mp4?.Count ?? 0, mp4?.Bytes ?? 0,
                 await db.VideoMediaFeatures.CountAsync(ct),
                 await db.VideoMediaFeatures.CountAsync(f => f.Transcript != null, ct),
                 pacing.OrderBy(p => p.Key).Select(p => new PacingCount(p.Key!.Value.ToString(), p.Count)).ToArray(),
                 await db.VideoAnalyses.CountAsync(a => a.PromptVersion == version, ct),
-                await db.VideoLabels.CountAsync(ct));
+                await db.VideoLabels.CountAsync(ct),
+                await PendingFullAsync(db, ct),
+                analyzer.EstimatedUsdPerVideo);
         })
         .WithSummary("Phân tích video tới đâu: MP4 đã tải, đã cắt/nghe, nhịp, đã phân loại, đã gắn nhãn tay, AI đang cắm");
 
@@ -56,6 +60,20 @@ public static class AnalysisEndpoints
         })
         .Produces<AnalysisEnqueued>(StatusCodes.Status202Accepted)
         .WithSummary("Chạy tay: tải MP4 top 10% → ffmpeg + Whisper → AI phân loại (nếu đã cắm)");
+
+        // TỐN TIỀN khi đã cắm AI trả phí: chỉ phân loại tối đa `limit` video đã có khung hình (chạy thử từng ít một).
+        g.MapPost("/classify", async (int? limit, IHookAnalyzer analyzer, TrendHubDbContext db, IBackgroundJobClient jobs, CancellationToken ct) =>
+        {
+            if (!analyzer.IsReady)
+                return Results.Conflict(new ClassifyRefused($"Chưa gắn AI: {analyzer.NotReadyReason ?? "Analysis:Analyzer = \"none\""}."));
+            var n = Math.Min(Math.Clamp(limit ?? 5, 1, 300), await PendingFullAsync(db, ct));
+            if (n == 0) return Results.Conflict(new ClassifyRefused("Không còn video nào chờ phân loại (đã phân loại hết video có khung hình)."));
+            var id = jobs.Enqueue<HookAnalyzeJob>(j => j.RunLimitedAsync(n, CancellationToken.None));
+            return Results.Accepted($"/api/jobs/{id}", new ClassifyEnqueued(id, n, n * analyzer.EstimatedUsdPerVideo));
+        })
+        .Produces<ClassifyEnqueued>(StatusCodes.Status202Accepted)
+        .Produces<ClassifyRefused>(StatusCodes.Status409Conflict)
+        .WithSummary("Chạy AI phân loại hook cho tối đa N video đã có khung hình (tốn tiền nếu AI trả phí)");
 
         g.MapGet("/taxonomy", () => new Taxonomy(
             HookTaxonomy.PromptVersion,
@@ -130,4 +148,9 @@ public static class AnalysisEndpoints
     }
 
     private static TaxonomyLabel ToDto(HookTaxonomy.Label l) => new(l.Slug, l.Group, l.Vi, l.Definition);
+
+    /// <summary>Số video có khung hình mà chưa có kết quả AI của bộ nhãn hiện tại (cùng điều kiện với HookAnalyzeService).</summary>
+    private static Task<int> PendingFullAsync(TrendHubDbContext db, CancellationToken ct) =>
+        db.VideoMediaFeatures.CountAsync(f => !db.VideoAnalyses.Any(a =>
+            a.VideoId == f.VideoId && a.Depth == AnalysisDepth.Full && a.PromptVersion == HookTaxonomy.PromptVersion), ct);
 }

@@ -564,4 +564,6 @@ Những bước cần người dùng tự làm (Claude hướng dẫn, không t�
 | 7 | Bảng mới `analytics.video_media_feature` (đặc trưng đo được), `analytics.video_label` (nhãn tay) | Kết quả miễn phí dùng được ngay khi chưa có AI; nhãn tay để đo % đúng |
 | 7 | Ngưỡng nhịp: chậm < 0,15 ≤ vừa < 0,4 ≤ nhanh (lần cắt/giây) | 34 video thật: trung vị 0,17, 75% ≤ 0,38; ngưỡng đoán trước xếp 22/34 vào "chậm" |
 | 7 | `RetentionJob` hằng ngày xoá MP4 + khung hình sau 30 ngày | 34 MP4 = 162 MB/tuần |
+| 7 | Phích AI đầu tiên: Claude Haiku 5.5 (SDK `Anthropic`), structured outputs, effort low | Chạy thật 34 video: $0,0005/video, 0 lỗi; rẻ hơn ước tính 4 lần |
+| 7 | Nút "Chạy AI phân loại" (`POST /api/analysis/classify?limit=N`) tách khỏi chuỗi tải/cắt | Thử từng ít video, thấy trước chi phí, thấy lý do lỗi ngay trên web |
 
