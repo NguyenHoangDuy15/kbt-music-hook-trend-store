@@ -61,9 +61,10 @@ public sealed class AnalysisUnitTests
     [Fact]
     public void Claude_plug_without_key_is_not_ready_and_never_calls()
     {
-        var ai = new TrendHub.Infrastructure.Analysis.ClaudeHookAnalyzer(
-            new FixedMonitor(new TrendHub.Infrastructure.Analysis.ClaudeOptions { ApiKey = " " }),
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<TrendHub.Infrastructure.Analysis.ClaudeHookAnalyzer>.Instance);
+        var monitor = new FixedMonitor<TrendHub.Infrastructure.Analysis.ClaudeOptions>(new() { ApiKey = " " });
+        var caller = new TrendHub.Infrastructure.Analysis.ClaudeJsonCaller(monitor, new NoLlmUsageLog(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<TrendHub.Infrastructure.Analysis.ClaudeJsonCaller>.Instance);
+        var ai = new TrendHub.Infrastructure.Analysis.ClaudeHookAnalyzer(monitor, caller);
         Assert.Equal(("claude", "claude-haiku-5-5", false), (ai.Name, ai.Model, ai.IsReady));
         Assert.Contains("ApiKey", ai.NotReadyReason);
         Assert.Equal(0.002m, ai.EstimatedUsdPerVideo);
@@ -140,11 +141,10 @@ public sealed class AnalysisUnitTests
         Assert.Null(HookAccuracy.Compute([]).HookAccuracy);
     }
 
-    private sealed class FixedMonitor(TrendHub.Infrastructure.Analysis.ClaudeOptions value)
-        : Microsoft.Extensions.Options.IOptionsMonitor<TrendHub.Infrastructure.Analysis.ClaudeOptions>
+    internal sealed class FixedMonitor<T>(T value) : Microsoft.Extensions.Options.IOptionsMonitor<T>
     {
-        public TrendHub.Infrastructure.Analysis.ClaudeOptions CurrentValue => value;
-        public TrendHub.Infrastructure.Analysis.ClaudeOptions Get(string? name) => value;
-        public IDisposable? OnChange(Action<TrendHub.Infrastructure.Analysis.ClaudeOptions, string?> listener) => null;
+        public T CurrentValue => value;
+        public T Get(string? name) => value;
+        public IDisposable? OnChange(Action<T, string?> listener) => null;
     }
 }

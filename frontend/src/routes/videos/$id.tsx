@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { ExternalLink } from 'lucide-react'
-import { useMemo } from 'react'
+import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import type { S } from '@/api/client'
 import { useVideo } from '@/api/queries'
 import { VideoFlags } from '@/components/badges'
@@ -12,6 +12,8 @@ import { ErrorBox, Loading, Section, Stat } from '@/components/page'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { fmtCompact, fmtDateTime, fmtInt, fmtPct, fmtScore, fmtWeek } from '@/lib/format'
+import { readVideoList, setLastVideo } from '@/lib/video-nav'
+import type { VideoListSearch } from './index'
 
 export const Route = createFileRoute('/videos/$id')({ component: VideoPage })
 
@@ -20,11 +22,14 @@ const CHANNEL: Record<string, string> = { Search: 'Tìm từ khóa', Hashtag: 'H
 function VideoPage() {
   const { id } = Route.useParams()
   const { data, error, isLoading, refetch } = useVideo(id)
-  if (isLoading) return <Loading rows={10} />
-  if (error || !data) return <ErrorBox error={error} onRetry={refetch} />
+  useEffect(() => setLastVideo(id), [id])
+  if (isLoading) return <><VideoNav id={id} /><Loading rows={10} /></>
+  if (error || !data) return <><VideoNav id={id} /><ErrorBox error={error} onRetry={refetch} /></>
   const v = data.video
 
   return (
+    <>
+    <VideoNav id={id} />
     <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
       <div className="space-y-3">
         <TikTokPlayer videoId={v.videoId} />
@@ -91,6 +96,43 @@ function VideoPage() {
         <HookPanel videoId={v.videoId} media={data.media} analysis={data.analysis} label={data.label} />
       </div>
     </div>
+    </>
+  )
+}
+
+/**
+ * Thanh trên cùng: "← Danh sách video" (đúng bộ lọc + trang đã xem) và "‹ Trước / Sau ›" theo thứ tự danh sách.
+ * Mở thẳng link video (không qua danh sách) → nút quay lại về trang Video mặc định, không có Trước/Sau.
+ */
+function VideoNav({ id }: { id: string }) {
+  // Đọc 1 lần khi mở trang: danh sách không đổi trong lúc xem chi tiết
+  const [list] = useState(() => readVideoList<VideoListSearch>())
+  const i = list ? list.ids.indexOf(id) : -1
+  const prev = i > 0 ? list!.ids[i - 1] : undefined
+  const next = i >= 0 && i < list!.ids.length - 1 ? list!.ids[i + 1] : undefined
+
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <Button variant="ghost" size="sm" asChild className="-ml-2">
+        <Link to="/videos" search={list?.search ?? {}}><ArrowLeft /> Danh sách video</Link>
+      </Button>
+      {i >= 0 && (
+        <div className="flex items-center gap-2">
+          <span className="text-sm tabular-nums text-muted-foreground">{i + 1} / {list!.ids.length}</span>
+          <NavButton id={prev} label="Trước"><ChevronLeft /> Trước</NavButton>
+          <NavButton id={next} label="Sau">Sau <ChevronRight /></NavButton>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function NavButton({ id, label, children }: { id: string | undefined; label: string; children: ReactNode }) {
+  if (!id) return <Button variant="outline" size="sm" disabled aria-label={`${label} (hết danh sách)`}>{children}</Button>
+  return (
+    <Button variant="outline" size="sm" asChild>
+      <Link to="/videos/$id" params={{ id }}>{children}</Link>
+    </Button>
   )
 }
 

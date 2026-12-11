@@ -319,6 +319,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hooks/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bản đồ hook: mỗi câu hook 1 điểm (UMAP 2D), tô theo cụm (HDBSCAN) của tuần gần nhất */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HookMap"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/llm/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chi phí Claude: tổng, tháng này, theo tháng/mục đích/model, 30 ngày gần nhất, các lần gọi gần nhất */
+        get: {
+            parameters: {
+                query?: {
+                    recent?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LlmUsage"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/seeds": {
         parameters: {
             query?: never;
@@ -1172,6 +1246,199 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dictionary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Các mục từ điển (kind = hook | format | pacing), kèm video ví dụ và nhạc gợi ý */
+        get: {
+            parameters: {
+                query?: {
+                    kind?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DictionaryEntryDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dictionary/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Từ điển có bao nhiêu mục, cập nhật lúc nào, lần dựng tới cần AI viết bao nhiêu mục (ước tính tiền) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DictionaryStatus"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dictionary/build": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dựng lại từ điển: gom cụm câu hook (miễn phí) + AI viết mục có ví dụ mới (tốn tiền nếu đã cắm AI) */
+        post: {
+            parameters: {
+                query?: {
+                    rewrite?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DictionaryBuildEnqueued"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dictionary/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tải từ điển: format=json (mặc định) hoặc md (Markdown để gửi người làm video) */
+        get: {
+            parameters: {
+                query?: {
+                    format?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dictionary/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 1 mục từ điển */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    slug: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DictionaryEntryDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1298,8 +1565,73 @@ export interface components {
             /** Format: int32 */
             count: number;
         };
+        DictionaryBuildEnqueued: {
+            jobId: string;
+            /** Format: int32 */
+            needWriting: number;
+            /** Format: double */
+            estimateUsd: number;
+        };
+        DictionaryEntryDto: {
+            slug: string;
+            kind: string;
+            name: string;
+            definitionVi: null | string;
+            template: null | string;
+            do: string[];
+            dont: string[];
+            /** Format: int32 */
+            videoCount: number;
+            /** Format: double */
+            sharePct: null | number;
+            /** Format: double */
+            trendScore: null | number;
+            writtenBy: null | string;
+            /** Format: date-time */
+            updatedAt: string;
+            examples: components["schemas"]["ExampleVideo"][];
+            sounds: components["schemas"]["SuggestedSound"][];
+        };
+        DictionaryPlan: {
+            /** Format: int32 */
+            analyzedVideos: number;
+            /** Format: int32 */
+            entries: number;
+            /** Format: int32 */
+            needWriting: number;
+            /** Format: double */
+            estimateUsd: number;
+            /** Format: double */
+            usdPerEntry: number;
+            writer: string;
+            writerModel: string;
+            writerReady: boolean;
+            notReadyReason: null | string;
+        };
+        DictionaryStatus: {
+            /** Format: int32 */
+            entries: number;
+            /** Format: int32 */
+            withExamples: number;
+            /** Format: date-time */
+            updatedAt: null | string;
+            /** Format: int32 */
+            mapPoints: number;
+            /** Format: date */
+            mapWeek: null | string;
+            plan: components["schemas"]["DictionaryPlan"];
+        };
         Enqueued: {
             jobId: string;
+        };
+        ExampleVideo: {
+            videoId: string;
+            url: string;
+            hookText: null | string;
+            hookType: null | string;
+            format: null | string;
+            /** Format: int64 */
+            plays: number;
         };
         HashtagStat: {
             tag: string;
@@ -1332,6 +1664,37 @@ export interface components {
             /** Format: date */
             week: null | string;
             cells: components["schemas"]["HeatCell"][];
+        };
+        HookMap: {
+            /** Format: date */
+            week: null | string;
+            clusters: components["schemas"]["HookMapCluster"][];
+            points: components["schemas"]["HookMapPoint"][];
+        };
+        HookMapCluster: {
+            /** Format: int64 */
+            id: number;
+            label: null | string;
+            isNoise: boolean;
+            /** Format: int32 */
+            size: number;
+            example: null | string;
+            template: null | string;
+            /** Format: double */
+            trendScore: null | number;
+        };
+        HookMapPoint: {
+            videoId: string;
+            /** Format: float */
+            x: number;
+            /** Format: float */
+            y: number;
+            /** Format: int64 */
+            clusterId: number;
+            hookText: null | string;
+            hookType: null | string;
+            /** Format: int64 */
+            plays: number;
         };
         HotSoundDto: {
             /** Format: int32 */
@@ -1408,6 +1771,65 @@ export interface components {
             items: number;
             /** Format: double */
             costUsd: number;
+        };
+        LlmCallDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            at: string;
+            purpose: string;
+            model: string;
+            ref: null | string;
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int64 */
+            outputTokens: number;
+            /** Format: double */
+            costUsd: number;
+            ok: boolean;
+            error: null | string;
+        };
+        LlmDayRow: {
+            /** Format: date */
+            day: string;
+            /** Format: int32 */
+            calls: number;
+            /** Format: double */
+            costUsd: number;
+        };
+        LlmMonthRow: {
+            month: string;
+            purpose: string;
+            model: string;
+            /** Format: int32 */
+            calls: number;
+            /** Format: int32 */
+            failed: number;
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int64 */
+            outputTokens: number;
+            /** Format: double */
+            costUsd: number;
+        };
+        LlmTotals: {
+            /** Format: int32 */
+            calls: number;
+            /** Format: int32 */
+            failed: number;
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int64 */
+            outputTokens: number;
+            /** Format: double */
+            costUsd: number;
+        };
+        LlmUsage: {
+            allTime: components["schemas"]["LlmTotals"];
+            thisMonth: components["schemas"]["LlmTotals"];
+            byMonth: components["schemas"]["LlmMonthRow"][];
+            daily: components["schemas"]["LlmDayRow"][];
+            recent: components["schemas"]["LlmCallDto"][];
         };
         MediaDto: {
             hasMp4: boolean;
@@ -1585,6 +2007,13 @@ export interface components {
             capUsd: number;
             /** Format: double */
             planUsd: number;
+        };
+        SuggestedSound: {
+            musicId: string;
+            title: null | string;
+            author: null | string;
+            hasCommerceRight: null | boolean;
+            isHot: boolean;
         };
         TableInfo: {
             schema: string;

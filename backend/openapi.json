@@ -272,6 +272,56 @@
         }
       }
     },
+    "/api/hooks/map": {
+      "get": {
+        "tags": [
+          "Dictionary"
+        ],
+        "summary": "Bản đồ hook: mỗi câu hook 1 điểm (UMAP 2D), tô theo cụm (HDBSCAN) của tuần gần nhất",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HookMap"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/llm/usage": {
+      "get": {
+        "tags": [
+          "Analysis"
+        ],
+        "summary": "Chi phí Claude: tổng, tháng này, theo tháng/mục đích/model, 30 ngày gần nhất, các lần gọi gần nhất",
+        "parameters": [
+          {
+            "name": "recent",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmUsage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/seeds": {
       "get": {
         "tags": [
@@ -1003,6 +1053,142 @@
           }
         }
       }
+    },
+    "/api/dictionary": {
+      "get": {
+        "tags": [
+          "Dictionary"
+        ],
+        "summary": "Các mục từ điển (kind = hook | format | pacing), kèm video ví dụ và nhạc gợi ý",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DictionaryEntryDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dictionary/status": {
+      "get": {
+        "tags": [
+          "Dictionary"
+        ],
+        "summary": "Từ điển có bao nhiêu mục, cập nhật lúc nào, lần dựng tới cần AI viết bao nhiêu mục (ước tính tiền)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DictionaryStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dictionary/build": {
+      "post": {
+        "tags": [
+          "Dictionary"
+        ],
+        "summary": "Dựng lại từ điển: gom cụm câu hook (miễn phí) + AI viết mục có ví dụ mới (tốn tiền nếu đã cắm AI)",
+        "parameters": [
+          {
+            "name": "rewrite",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DictionaryBuildEnqueued"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dictionary/export": {
+      "get": {
+        "tags": [
+          "Dictionary"
+        ],
+        "summary": "Tải từ điển: format=json (mặc định) hoặc md (Markdown để gửi người làm video)",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/dictionary/{slug}": {
+      "get": {
+        "tags": [
+          "Dictionary"
+        ],
+        "summary": "1 mục từ điển",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DictionaryEntryDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1473,6 +1659,214 @@
           }
         }
       },
+      "DictionaryBuildEnqueued": {
+        "required": [
+          "jobId",
+          "needWriting",
+          "estimateUsd"
+        ],
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "needWriting": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "estimateUsd": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "DictionaryEntryDto": {
+        "required": [
+          "slug",
+          "kind",
+          "name",
+          "definitionVi",
+          "template",
+          "do",
+          "dont",
+          "videoCount",
+          "sharePct",
+          "trendScore",
+          "writtenBy",
+          "updatedAt",
+          "examples",
+          "sounds"
+        ],
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "definitionVi": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "template": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "do": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dont": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "videoCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sharePct": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "trendScore": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "writtenBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExampleVideo"
+            }
+          },
+          "sounds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedSound"
+            }
+          }
+        }
+      },
+      "DictionaryPlan": {
+        "required": [
+          "analyzedVideos",
+          "entries",
+          "needWriting",
+          "estimateUsd",
+          "usdPerEntry",
+          "writer",
+          "writerModel",
+          "writerReady",
+          "notReadyReason"
+        ],
+        "type": "object",
+        "properties": {
+          "analyzedVideos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "entries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "needWriting": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "estimateUsd": {
+            "type": "number",
+            "format": "double"
+          },
+          "usdPerEntry": {
+            "type": "number",
+            "format": "double"
+          },
+          "writer": {
+            "type": "string"
+          },
+          "writerModel": {
+            "type": "string"
+          },
+          "writerReady": {
+            "type": "boolean"
+          },
+          "notReadyReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "DictionaryStatus": {
+        "required": [
+          "entries",
+          "withExamples",
+          "updatedAt",
+          "mapPoints",
+          "mapWeek",
+          "plan"
+        ],
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "withExamples": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "mapPoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mapWeek": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/DictionaryPlan"
+          }
+        }
+      },
       "Enqueued": {
         "required": [
           "jobId"
@@ -1481,6 +1875,47 @@
         "properties": {
           "jobId": {
             "type": "string"
+          }
+        }
+      },
+      "ExampleVideo": {
+        "required": [
+          "videoId",
+          "url",
+          "hookText",
+          "hookType",
+          "format",
+          "plays"
+        ],
+        "type": "object",
+        "properties": {
+          "videoId": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "hookText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hookType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "format": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "plays": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -1587,6 +2022,130 @@
             "items": {
               "$ref": "#/components/schemas/HeatCell"
             }
+          }
+        }
+      },
+      "HookMap": {
+        "required": [
+          "week",
+          "clusters",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "week": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "clusters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HookMapCluster"
+            }
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HookMapPoint"
+            }
+          }
+        }
+      },
+      "HookMapCluster": {
+        "required": [
+          "id",
+          "label",
+          "isNoise",
+          "size",
+          "example",
+          "template",
+          "trendScore"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isNoise": {
+            "type": "boolean"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "example": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "template": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "trendScore": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "HookMapPoint": {
+        "required": [
+          "videoId",
+          "x",
+          "y",
+          "clusterId",
+          "hookText",
+          "hookType",
+          "plays"
+        ],
+        "type": "object",
+        "properties": {
+          "videoId": {
+            "type": "string"
+          },
+          "x": {
+            "type": "number",
+            "format": "float"
+          },
+          "y": {
+            "type": "number",
+            "format": "float"
+          },
+          "clusterId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "hookText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hookType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "plays": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -1898,6 +2457,198 @@
           "costUsd": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "LlmCallDto": {
+        "required": [
+          "id",
+          "at",
+          "purpose",
+          "model",
+          "ref",
+          "inputTokens",
+          "outputTokens",
+          "costUsd",
+          "ok",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "ref": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "inputTokens": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "outputTokens": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "costUsd": {
+            "type": "number",
+            "format": "double"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "LlmDayRow": {
+        "required": [
+          "day",
+          "calls",
+          "costUsd"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "costUsd": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "LlmMonthRow": {
+        "required": [
+          "month",
+          "purpose",
+          "model",
+          "calls",
+          "failed",
+          "inputTokens",
+          "outputTokens",
+          "costUsd"
+        ],
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "calls": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inputTokens": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "outputTokens": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "costUsd": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "LlmTotals": {
+        "required": [
+          "calls",
+          "failed",
+          "inputTokens",
+          "outputTokens",
+          "costUsd"
+        ],
+        "type": "object",
+        "properties": {
+          "calls": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "inputTokens": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "outputTokens": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "costUsd": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "LlmUsage": {
+        "required": [
+          "allTime",
+          "thisMonth",
+          "byMonth",
+          "daily",
+          "recent"
+        ],
+        "type": "object",
+        "properties": {
+          "allTime": {
+            "$ref": "#/components/schemas/LlmTotals"
+          },
+          "thisMonth": {
+            "$ref": "#/components/schemas/LlmTotals"
+          },
+          "byMonth": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LlmMonthRow"
+            }
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LlmDayRow"
+            }
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LlmCallDto"
+            }
           }
         }
       },
@@ -2544,6 +3295,42 @@
           }
         }
       },
+      "SuggestedSound": {
+        "required": [
+          "musicId",
+          "title",
+          "author",
+          "hasCommerceRight",
+          "isHot"
+        ],
+        "type": "object",
+        "properties": {
+          "musicId": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "author": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasCommerceRight": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "isHot": {
+            "type": "boolean"
+          }
+        }
+      },
       "TableInfo": {
         "required": [
           "schema",
@@ -2930,6 +3717,12 @@
       "name": "Media"
     },
     {
+      "name": "Dictionary"
+    },
+    {
+      "name": "Analysis"
+    },
+    {
       "name": "Seeds"
     },
     {
@@ -2940,9 +3733,6 @@
     },
     {
       "name": "Sounds"
-    },
-    {
-      "name": "Analysis"
     }
   ]
 }

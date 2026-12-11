@@ -15,6 +15,7 @@ public class TrendHubDbContext(DbContextOptions<TrendHubDbContext> options) : Db
     // raw
     public DbSet<IngestRun> IngestRuns => Set<IngestRun>();
     public DbSet<VendorPayload> VendorPayloads => Set<VendorPayload>();
+    public DbSet<LlmCall> LlmCalls => Set<LlmCall>();
     // core
     public DbSet<Seed> Seeds => Set<Seed>();
     public DbSet<Author> Authors => Set<Author>();

@@ -160,5 +160,11 @@ public class StyleDictionaryEntry
     public string[] ExampleVideoIds { get; set; } = [];
     public string[] SuggestedMusicIds { get; set; } = [];
     public double? TrendScore { get; set; }
+    /// <summary>Số video (đã phân tích) thuộc mục này lúc dựng từ điển.</summary>
+    public int VideoCount { get; set; }
+    /// <summary>AI đã viết phần chữ (vd "claude-sonnet-5-5"); null = chưa có AI, dùng định nghĩa có sẵn của bộ nhãn.</summary>
+    public string? WrittenBy { get; set; }
+    /// <summary>"Dấu vân tay" của bộ ví dụ đã gửi AI. Lần dựng sau ví dụ không đổi → giữ chữ cũ, không gọi AI (không tốn tiền).</summary>
+    public string? ExampleKey { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 }

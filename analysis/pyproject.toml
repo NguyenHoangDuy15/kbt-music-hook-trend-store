@@ -1,0 +1,11 @@
+[project]
+name = "trendhub-analysis"
+version = "0.1.0"
+description = "Bước 8: nhúng câu hook (bge-small, chạy trên máy) + UMAP + HDBSCAN. Đọc JSON từ stdin, in JSON ra stdout."
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "fastembed>=0.7",
+    "umap-learn>=0.5.7",
+    "scikit-learn>=1.6",
+    "numpy>=2.0",
+]

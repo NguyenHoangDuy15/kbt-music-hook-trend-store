@@ -13,7 +13,12 @@ public sealed class PostgresFixture : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _pg = new PostgreSqlBuilder("pgvector/pgvector:pg17").Build();
 
+    private Npgsql.NpgsqlDataSource? _dataSource;
+
     public string ConnectionString => _pg.GetConnectionString();
+
+    /// <summary>1 pool kết nối cho mọi test (mỗi test tạo pool riêng → vượt max_connections = 100).</summary>
+    public Npgsql.NpgsqlDataSource DataSource => _dataSource ??= DependencyInjection.BuildDataSource(ConnectionString);
 
     public async Task InitializeAsync()
     {
@@ -22,12 +27,16 @@ public sealed class PostgresFixture : IAsyncLifetime
         await db.Database.MigrateAsync();
     }
 
-    public Task DisposeAsync() => _pg.DisposeAsync().AsTask();
+    public async Task DisposeAsync()
+    {
+        if (_dataSource is not null) await _dataSource.DisposeAsync();
+        await _pg.DisposeAsync();
+    }
 
     public TrendHubDbContext NewContext()
     {
         var options = new DbContextOptionsBuilder<TrendHubDbContext>();
-        DependencyInjection.ConfigureDbContext(options, DependencyInjection.BuildDataSource(ConnectionString));
+        DependencyInjection.ConfigureDbContext(options, DataSource);
         return new TrendHubDbContext(options.Options);
     }
 

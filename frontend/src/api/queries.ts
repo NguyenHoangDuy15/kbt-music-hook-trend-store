@@ -122,3 +122,21 @@ export const useSaveLabel = (videoId: string) => {
     },
   })
 }
+
+// ---- Bước 8: từ điển style + chi phí Claude ----
+
+export const useDictionary = () =>
+  useQuery({ queryKey: ['dictionary', 'entries'], queryFn: () => unwrap(api.GET('/api/dictionary')) })
+
+export const useDictionaryStatus = () =>
+  useQuery({ queryKey: ['dictionary', 'status'], queryFn: () => unwrap(api.GET('/api/dictionary/status')) })
+
+export const useHookMap = () =>
+  useQuery({ queryKey: ['dictionary', 'map'], queryFn: () => unwrap(api.GET('/api/hooks/map')) })
+
+/** Sổ chi phí Claude (raw.llm_call): tổng, tháng này, theo tháng, 30 ngày, các lần gọi gần nhất. */
+export const useLlmUsage = (recent = 50) =>
+  useQuery({
+    queryKey: ['llm', 'usage', recent],
+    queryFn: () => unwrap(api.GET('/api/llm/usage', { params: { query: { recent } } })),
+  })

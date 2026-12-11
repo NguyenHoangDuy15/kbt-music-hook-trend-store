@@ -566,4 +566,7 @@ Những bước cần người dùng tự làm (Claude hướng dẫn, không t�
 | 7 | `RetentionJob` hằng ngày xoá MP4 + khung hình sau 30 ngày | 34 MP4 = 162 MB/tuần |
 | 7 | Phích AI đầu tiên: Claude Haiku 5.5 (SDK `Anthropic`), structured outputs, effort low | Chạy thật 34 video: $0,0005/video, 0 lỗi; rẻ hơn ước tính 4 lần |
 | 7 | Nút "Chạy AI phân loại" (`POST /api/analysis/classify?limit=N`) tách khỏi chuỗi tải/cắt | Thử từng ít video, thấy trước chi phí, thấy lý do lỗi ngay trên web |
-
+| 8 | Mục từ điển chia theo **nhãn** (kiểu hook / format / nhịp, ≥ 3 video), không theo cụm HDBSCAN. Cụm chỉ dùng cho bản đồ hook | Slug ổn định giữa các tuần → so được kiểu nào đang lên; 34 video thật chỉ cho 3 cụm (quá thô để làm mục) |
+| 8 | Embedding bằng `fastembed` (ONNX, bge-small-en-v1.5) thay `sentence-transformers`; Python chỉ đọc stdin / in stdout, không đụng DB | Không cần PyTorch ~1 GB; Python không cần chuỗi kết nối hay key |
+| 8 | DictionaryJob nối ngay sau phân loại hook trong chuỗi thứ 2 (không phải job riêng thứ 4 08:00) | Chưa dùng Message Batches nên phân loại xong ngay; AI chỉ viết mục có bộ ví dụ mới (`example_key`) → chạy lại $0 |
+| 8 | Thêm sổ chi phí AI `raw.llm_call` (1 dòng / lần gọi Claude, kể cả lỗi) + `/api/llm/usage` + khối "Chi phí Claude API" ở trang Lịch sử chạy; ghi bù 54 lần gọi Bước 7 ($0,016912) | Người dùng yêu cầu thống kê và lưu lịch sử dùng Claude |

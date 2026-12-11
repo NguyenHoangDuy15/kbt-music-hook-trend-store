@@ -26,3 +26,14 @@ internal sealed class VendorPayloadConfig : IEntityTypeConfiguration<VendorPaylo
         b.HasIndex(x => x.ObservedAt);   // RetentionJob xóa payload > 90 ngày
     }
 }
+
+internal sealed class LlmCallConfig : IEntityTypeConfiguration<LlmCall>
+{
+    public void Configure(EntityTypeBuilder<LlmCall> b)
+    {
+        b.ToTable("llm_call", Schemas.Raw);
+        b.Property(x => x.CostUsd).HasPrecision(12, 6);
+        b.HasIndex(x => x.At);                           // "tháng này tốn bao nhiêu"
+        b.HasIndex(x => new { x.Purpose, x.At });
+    }
+}

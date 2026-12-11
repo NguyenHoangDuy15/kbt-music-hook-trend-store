@@ -4,6 +4,7 @@ import type { S } from '@/api/client'
 import { useOverview } from '@/api/queries'
 import { EChart } from '@/components/EChart'
 import { INK, SERIES } from '@/lib/chart-theme'
+import { ClaudeSpendLine } from '@/components/llm-usage'
 import { ErrorBox, Loading, PageHeader, Section, Stat } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -41,6 +42,7 @@ function OverviewPage() {
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Section title="Chi phí Apify tháng này" className="lg:col-span-1">
           <SpendMeter spend={data.apifySpend} />
+          <ClaudeSpendLine />
         </Section>
         <Section title="Video mỗi tuần" description="Tất cả video đã chấm điểm và video “sạch” (không quảng cáo, không thương hiệu)." className="lg:col-span-2">
           <WeeklyChart weeks={data.weeks} />

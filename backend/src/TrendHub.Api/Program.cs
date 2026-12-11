@@ -47,5 +47,7 @@ app.MapSoundEndpoints();
 app.MapHashtagEndpoints();
 app.MapMediaEndpoints();
 app.MapAnalysisEndpoints();
+app.MapDictionaryEndpoints();
+app.MapLlmUsageEndpoints();
 
 app.Run();

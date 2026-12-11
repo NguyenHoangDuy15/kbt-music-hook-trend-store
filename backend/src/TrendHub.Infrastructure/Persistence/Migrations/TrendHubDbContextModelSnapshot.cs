@@ -141,6 +141,10 @@ namespace TrendHub.Infrastructure.Persistence.Migrations
                         .HasColumnType("text[]")
                         .HasColumnName("dont_list");
 
+                    b.Property<string>("ExampleKey")
+                        .HasColumnType("text")
+                        .HasColumnName("example_key");
+
                     b.PrimitiveCollection<string[]>("ExampleVideoIds")
                         .IsRequired()
                         .HasColumnType("text[]")
@@ -177,6 +181,14 @@ namespace TrendHub.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
+
+                    b.Property<int>("VideoCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("video_count");
+
+                    b.Property<string>("WrittenBy")
+                        .HasColumnType("text")
+                        .HasColumnName("written_by");
 
                     b.HasKey("Id")
                         .HasName("pk_style_dictionary_entry");
@@ -1096,6 +1108,79 @@ namespace TrendHub.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_ingest_run_actor_trigger_started_at");
 
                     b.ToTable("ingest_run", "raw");
+                });
+
+            modelBuilder.Entity("TrendHub.Domain.Raw.LlmCall", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<long>("CacheReadTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cache_read_tokens");
+
+                    b.Property<long>("CacheWriteTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("cache_write_tokens");
+
+                    b.Property<decimal>("CostUsd")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("cost_usd");
+
+                    b.Property<string>("Error")
+                        .HasColumnType("text")
+                        .HasColumnName("error");
+
+                    b.Property<long>("InputTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("input_tokens");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("model");
+
+                    b.Property<bool>("Ok")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ok");
+
+                    b.Property<long>("OutputTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("output_tokens");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("purpose");
+
+                    b.Property<string>("Ref")
+                        .HasColumnType("text")
+                        .HasColumnName("ref");
+
+                    b.HasKey("Id")
+                        .HasName("pk_llm_call");
+
+                    b.HasIndex("At")
+                        .HasDatabaseName("ix_llm_call_at");
+
+                    b.HasIndex("Purpose", "At")
+                        .HasDatabaseName("ix_llm_call_purpose_at");
+
+                    b.ToTable("llm_call", "raw");
                 });
 
             modelBuilder.Entity("TrendHub.Domain.Raw.VendorPayload", b =>

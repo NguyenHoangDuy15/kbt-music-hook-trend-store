@@ -17,6 +17,8 @@ using TrendHub.Infrastructure.Media;
 using TrendHub.Application.Media;
 using TrendHub.Application.Analysis;
 using TrendHub.Infrastructure.Analysis;
+using TrendHub.Application.Dictionary;
+using TrendHub.Infrastructure.Dictionary;
 
 namespace TrendHub.Infrastructure;
 
@@ -86,6 +88,10 @@ public static class DependencyInjectionIngestion
         services.AddSingleton<IMediaExtractor, FfmpegExtractor>();
         services.AddSingleton<ITranscriber, WhisperTranscriber>();   // giữ model Whisper đã nạp cho cả app
         services.AddScoped<MediaPrepareService>();
+        // Sổ chi phí AI + lớp gọi Claude dùng chung (phân loại hook, viết từ điển). Không có key → IsReady = false, không gọi.
+        services.Configure<ClaudeOptions>(config.GetSection(ClaudeOptions.Section));
+        services.AddSingleton<ILlmUsageLog, LlmUsageLog>();
+        services.AddSingleton<ClaudeJsonCaller>();
         services.AddHookAnalyzer(config);
         services.AddScoped<HookAnalyzeService>();
         services.AddScoped<RetentionService>();
@@ -93,6 +99,12 @@ public static class DependencyInjectionIngestion
         services.AddScoped<MediaPrepareJob>();
         services.AddScoped<HookAnalyzeJob>();
         services.AddScoped<RetentionJob>();
+        // Bước 8: từ điển style (Python gom cụm miễn phí + AI viết chữ)
+        services.Configure<DictionaryOptions>(config.GetSection(DictionaryOptions.Section));
+        services.AddSingleton<IHookClusterer, PythonHookClusterer>();
+        services.AddDictionaryWriter(config);
+        services.AddScoped<DictionaryBuildService>();
+        services.AddScoped<DictionaryJob>();
         return services;
     }
 
@@ -109,12 +121,29 @@ public static class DependencyInjectionIngestion
                 break;
             case "claude":
                 // Thiếu key không làm sập app: IsReady = false → job bỏ qua, web báo "thiếu key".
-                services.Configure<ClaudeOptions>(config.GetSection(ClaudeOptions.Section));
-                services.AddSingleton<IHookAnalyzer, ClaudeHookAnalyzer>();   // 1 client HTTP cho cả app
+                services.AddSingleton<IHookAnalyzer, ClaudeHookAnalyzer>();
                 break;
             default:
                 throw new InvalidOperationException(
                     $"Analysis:Analyzer = \"{name}\" chưa có phích cắm. Giá trị hợp lệ hiện tại: \"none\", \"claude\".");
+        }
+    }
+
+    /// <summary>Chọn AI viết từ điển theo Dictionary:Writer ("none" | "claude").</summary>
+    private static void AddDictionaryWriter(this IServiceCollection services, IConfiguration config)
+    {
+        var name = (config[$"{DictionaryOptions.Section}:Writer"] ?? "none").Trim().ToLowerInvariant();
+        switch (name)
+        {
+            case "none":
+                services.AddSingleton<IDictionaryWriter, NoDictionaryWriter>();
+                break;
+            case "claude":
+                services.AddSingleton<IDictionaryWriter, ClaudeDictionaryWriter>();
+                break;
+            default:
+                throw new InvalidOperationException(
+                    $"Dictionary:Writer = \"{name}\" chưa có phích cắm. Giá trị hợp lệ: \"none\", \"claude\".");
         }
     }
 

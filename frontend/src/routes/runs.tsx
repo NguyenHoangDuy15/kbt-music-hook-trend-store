@@ -5,6 +5,7 @@ import type { S } from '@/api/client'
 import { useRuns } from '@/api/queries'
 import { AnalysisSection } from '@/components/analysis'
 import { DataTable } from '@/components/DataTable'
+import { ClaudeUsageSection } from '@/components/llm-usage'
 import { ErrorBox, Loading, PageHeader } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
 import { fmtDateTime, fmtInt, fmtUsd } from '@/lib/format'
@@ -52,6 +53,7 @@ function RunsPage() {
         description={<>Mỗi lần gọi actor Apify (hằng tuần hoặc nút bấm). Tổng {fmtInt(data.length)} lần gần nhất: <b>{fmtUsd(total, 3)}</b>. Chi tiết job ở <a className="underline" href="/hangfire" target="_blank" rel="noreferrer">bảng Hangfire</a> (cổng 5080).</>}
       />
       <AnalysisSection />
+      <ClaudeUsageSection />
       <DataTable columns={columns} data={data} getRowId={(r) => String(r.id)} />
     </>
   )

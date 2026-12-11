@@ -1,7 +1,7 @@
 import type { ColumnDef } from '@tanstack/react-table'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { X } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { S } from '@/api/client'
 import { useTaxonomy, useVideos, type VideoQuery } from '@/api/queries'
 import { PACING } from '@/lib/labels'
@@ -12,6 +12,7 @@ import { EChart } from '@/components/EChart'
 import { INK, SERIES } from '@/lib/chart-theme'
 import { Cover } from '@/components/media'
 import { ErrorBox, Loading, PageHeader, Section } from '@/components/page'
+import { getLastVideo, saveVideoList } from '@/lib/video-nav'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -20,6 +21,7 @@ import { fmtCompact, fmtPct, fmtScore, fmtWeek, timeAgo } from '@/lib/format'
 
 type Sort = NonNullable<VideoQuery['sort']>
 type Pacing = NonNullable<VideoQuery['pacing']>
+export type VideoListSearch = Search
 type Search = {
   hashtag?: string; musicId?: string; minScore?: number; sort?: Sort; ads?: boolean; page?: number
   pacing?: Pacing; hook?: string; format?: string
@@ -57,7 +59,7 @@ function VideosPage() {
     (patch: Partial<Search>) => navigate({ search: (prev) => ({ ...prev, ...patch, page: undefined }) }),
     [navigate],
   )
-  const { data, error, isLoading, isFetching, refetch } = useVideos({
+  const query = useVideos({
     hashtag: search.hashtag,
     musicId: search.musicId,
     minScore: search.minScore,
@@ -69,6 +71,26 @@ function VideosPage() {
     page: search.page ?? 1,
     pageSize: PAGE_SIZE,
   })
+  const { data, error, isLoading, isFetching, refetch } = query
+
+  // Nhớ bộ lọc + thứ tự video → trang chi tiết có nút "← Danh sách video" và "Trước / Sau"
+  useEffect(() => {
+    if (data) saveVideoList<Search>({ search, ids: data.items.map((v) => v.videoId) })
+  }, [data, search])
+
+  // Quay về từ trang chi tiết → cuộn tới video vừa xem (1 lần mỗi lần mở trang)
+  const [lastId] = useState(getLastVideo)
+  const scrolled = useRef(false)
+  useEffect(() => {
+    if (scrolled.current || !data || !lastId || !data.items.some((v) => v.videoId === lastId)) return
+    // Chờ router khôi phục cuộn (đưa về đầu trang) xong rồi mới cuộn tới dòng video.
+    // Bật cờ trong hẹn giờ: StrictMode chạy effect 2 lần, lần 1 bị hủy hẹn giờ.
+    const t = setTimeout(() => {
+      scrolled.current = true
+      document.getElementById(`video-row-${lastId}`)?.scrollIntoView({ block: 'center' })
+    }, 150)
+    return () => clearTimeout(t)
+  }, [data, lastId])
 
   return (
     <>
@@ -86,7 +108,7 @@ function VideosPage() {
           <Section title="Lượt xem × tương tác" description="Mỗi chấm là 1 video của trang đang xem. Góc trên bên phải = vừa nhiều view vừa tương tác cao. Bấm chấm để mở video.">
             <Scatter items={data.items} />
           </Section>
-          <VideoTable page={data} fetching={isFetching} onPage={(p) => navigate({ search: (prev) => ({ ...prev, page: p > 1 ? p : undefined }) })}
+          <VideoTable page={data} fetching={isFetching} highlightId={lastId} onPage={(p) => navigate({ search: (prev) => ({ ...prev, page: p > 1 ? p : undefined }) })}
             onHashtag={(tag) => setFilter({ hashtag: tag })} />
         </div>
       )}
@@ -154,9 +176,10 @@ function Filters({ search, setFilter }: { search: Search; setFilter: (p: Partial
   )
 }
 
-function VideoTable({ page, fetching, onPage, onHashtag }: {
+function VideoTable({ page, fetching, highlightId, onPage, onHashtag }: {
   page: S['VideoPage']
   fetching: boolean
+  highlightId: string | null
   onPage: (p: number) => void
   onHashtag: (tag: string) => void
 }) {
@@ -166,7 +189,7 @@ function VideoTable({ page, fetching, onPage, onHashtag }: {
       id: 'video',
       header: 'Video',
       cell: ({ row: { original: v } }) => (
-        <div className="flex min-w-72 max-w-md gap-3">
+        <div id={`video-row-${v.videoId}`} className="flex min-w-72 max-w-md scroll-mt-24 gap-3">
           <Cover kind="video" id={v.videoId} className="h-20 w-14 shrink-0" />
           <div className="min-w-0 space-y-1">
             <Link to="/videos/$id" params={{ id: v.videoId }} className="line-clamp-2 text-sm hover:underline">
@@ -202,6 +225,7 @@ function VideoTable({ page, fetching, onPage, onHashtag }: {
 
   return (
     <DataTable columns={columns} data={page.items} fetching={fetching} getRowId={(v) => v.videoId}
+      rowClassName={(v) => (v.videoId === highlightId ? 'bg-amber-50 hover:bg-amber-100' : undefined)}
       paging={{ page: page.page, pageSize: page.pageSize, total: page.total, onPageChange: onPage }} />
   )
 }
