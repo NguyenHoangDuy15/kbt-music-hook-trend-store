@@ -1,0 +1,185 @@
+# TrendHub trên SERVER (máy Windows 10 → WSL2 Ubuntu → Docker Engine). Hướng dẫn: docs/guide/10-deploy-windows.md
+#
+# Khác bản local (docker-compose.yml ở gốc repo):
+#   - Api + Worker cũng chạy trong container (local thì chạy bằng dotnet run).
+#   - Có "migrate" (chạy efbundle 1 lần trước Api/Worker) và "backup" (pg_dump mỗi đêm).
+#   - Api bật khóa API (Auth__Enabled=true) vì mở ra mạng LAN.
+#   - Postgres / S3 KHÔNG mở ra LAN (chỉ 127.0.0.1) — chỉ Api mở cổng ra ngoài.
+#
+# Chạy (từ thư mục gốc repo, trong Ubuntu WSL):
+#   docker compose -f deploy/compose.yml up -d --build
+# Bí mật đọc từ deploy/.env (tạo bằng deploy/scripts/init-env.sh, KHÔNG commit).
+name: trendhub-prod
+
+# Biến môi trường dùng chung cho Api + Worker + migrate (YAML anchor: viết 1 lần, dùng nhiều chỗ)
+x-app-env: &app-env
+  ConnectionStrings__Trends: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-trendhub};Username=trendhub_app;Password=${TRENDHUB_APP_PASSWORD:?thiếu};SSL Mode=Disable"
+  ConnectionStrings__Migrator: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-trendhub};Username=trendhub_owner;Password=${TRENDHUB_OWNER_PASSWORD:?thiếu};SSL Mode=Disable;Pooling=false"
+  S3__ServiceUrl: http://s3:9000
+  S3__Bucket: ${S3_BUCKET:-trendhub-media}
+  S3__AccessKey: ${S3_ACCESS_KEY:?thiếu}
+  S3__SecretKey: ${S3_SECRET_KEY:?thiếu}
+  Apify__Token: ${APIFY_TOKEN:-}
+  Anthropic__ApiKey: ${ANTHROPIC_API_KEY:-}
+  TZ: UTC
+
+services:
+  # ---------------- PostgreSQL 17 + pgvector (giống hệt local) ----------------
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?thiếu}
+      POSTGRES_DB: ${POSTGRES_DB:-trendhub}
+      TRENDHUB_OWNER_PASSWORD: ${TRENDHUB_OWNER_PASSWORD:?thiếu}
+      TRENDHUB_APP_PASSWORD: ${TRENDHUB_APP_PASSWORD:?thiếu}
+      TRENDHUB_RO_PASSWORD: ${TRENDHUB_RO_PASSWORD:?thiếu}
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"   # chỉ trong máy server (để quản trị / extension VS Code qua SSH)
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../db/init:/docker-entrypoint-initdb.d:ro  # lần đầu: tạo 3 role + extension (như Bước 1)
+      - ../db/sql:/sql:ro
+      - ${TRANSFER_DIR:-./transfer}:/transfer      # nơi đặt file dump chuyển từ laptop sang (mục 6 của guide)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ${POSTGRES_DB:-trendhub}"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # ---------------- S3 (RustFS) — ảnh bìa, khung hình, MP4 ----------------
+  s3:
+    image: rustfs/rustfs:1.0.7
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?thiếu}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?thiếu}
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+    ports:
+      - "127.0.0.1:${S3_CONSOLE_PORT:-9001}:9001"  # giao diện xem file, chỉ trong máy server
+    volumes:
+      - s3data:/data
+
+  s3-init:
+    image: amazon/aws-cli:2.43.7
+    depends_on: [s3]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      AWS_DEFAULT_REGION: us-east-1
+    volumes:
+      - ${TRANSFER_DIR:-./transfer}:/transfer      # dùng lại khi chép file từ laptop sang (mục 6)
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for i in $$(seq 1 30); do
+          aws --endpoint-url http://s3:9000 s3api list-buckets >/dev/null 2>&1 && break
+          echo "đợi s3..."; sleep 2
+        done
+        aws --endpoint-url http://s3:9000 s3api head-bucket --bucket ${S3_BUCKET:-trendhub-media} 2>/dev/null \
+          || aws --endpoint-url http://s3:9000 s3 mb s3://${S3_BUCKET:-trendhub-media}
+    restart: "no"
+
+  # ---------------- Migration: chạy efbundle rồi thoát ----------------
+  # Api/Worker chỉ khởi động khi bước này xong (service_completed_successfully) → không bao giờ chạy trên DB cũ.
+  migrate:
+    image: trendhub-worker:latest
+    build:
+      context: ..
+      dockerfile: deploy/worker.Dockerfile
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment: *app-env
+    entrypoint: ["/bin/sh", "-c", "./efbundle --connection \"$$ConnectionStrings__Migrator\""]
+    restart: "no"
+
+  # ---------------- Api + web ----------------
+  api:
+    image: trendhub-api:latest
+    build:
+      context: ..
+      dockerfile: deploy/api.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      s3-init: { condition: service_completed_successfully }
+    environment:
+      <<: *app-env
+      Auth__Enabled: "true"
+      Auth__SecureCookie: ${AUTH_SECURE_COOKIE:-false}     # true khi chạy qua HTTPS (Cloudflare Tunnel)
+      Auth__RequestsPerMinute: ${API_REQUESTS_PER_MINUTE:-120}
+      Auth__Keys__0__Name: admin
+      Auth__Keys__0__Role: admin
+      Auth__Keys__0__Key: ${API_KEY_ADMIN:?thiếu}
+      Auth__Keys__1__Name: ${API_KEY_1_NAME:-he-thong-ngoai}
+      Auth__Keys__1__Role: read
+      Auth__Keys__1__Key: ${API_KEY_1:-}
+      Auth__Keys__2__Name: ${API_KEY_2_NAME:-du-phong}
+      Auth__Keys__2__Role: read
+      Auth__Keys__2__Key: ${API_KEY_2:-}
+    ports:
+      - "${API_BIND:-0.0.0.0}:${API_PORT:-8080}:8080"   # cổng DUY NHẤT mở ra mạng LAN
+
+  # ---------------- Worker: chạy job (đúng 1 Worker cho cả hệ thống!) ----------------
+  worker:
+    image: trendhub-worker:latest
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      s3-init: { condition: service_completed_successfully }
+    environment: *app-env
+    volumes:
+      - models:/models          # model Whisper + model nhúng câu: tải 1 lần, giữ qua mọi lần build lại
+    stop_grace_period: 60s      # cho job đang chạy dở 60s để dừng gọn trước khi bị tắt hẳn
+
+  # ---------------- Backup DB mỗi đêm ----------------
+  backup:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      PGPASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?thiếu}
+      POSTGRES_DB: ${POSTGRES_DB:-trendhub}
+      BACKUP_AT: ${BACKUP_AT:-02:00}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      TZ: ${SERVER_TZ:-Asia/Ho_Chi_Minh}
+    volumes:
+      - ./scripts/backup.sh:/backup.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    entrypoint: ["/bin/sh", "/backup.sh", "loop"]
+
+  # ---------------- Tùy chọn: Metabase (docker compose --profile bi up -d) ----------------
+  metabase:
+    image: metabase/metabase:v0.65.9.3
+    profiles: [bi]
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      MB_DB_FILE: /metabase-data/metabase.db
+    ports:
+      - "127.0.0.1:${METABASE_PORT:-3000}:3000"
+    volumes:
+      - metabasedata:/metabase-data
+
+  # ---------------- Tùy chọn: Cloudflare Tunnel (docker compose --profile tunnel up -d) ----------------
+  # Đưa Api ra Internet qua HTTPS mà KHÔNG mở cổng router, không cần IP tĩnh. Cấu hình ở mục 8 của guide.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    profiles: [tunnel]
+    restart: unless-stopped
+    depends_on: [api]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+
+volumes:
+  pgdata:
+  s3data:
+  models:
+  metabasedata:

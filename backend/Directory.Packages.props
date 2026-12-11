@@ -53,5 +53,7 @@
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />
     <PackageVersion Include="coverlet.collector" Version="6.0.4" />
     <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <!-- Bước 10: server ảo trong bộ nhớ để test endpoint (khóa API, xuất dữ liệu) mà không mở cổng mạng -->
+    <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.16" />
   </ItemGroup>
 </Project>

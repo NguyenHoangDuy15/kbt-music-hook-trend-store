@@ -1,0 +1,15 @@
+# Giữ ký tự xuống dòng kiểu Linux (LF) cho mọi file chạy trong Linux/Docker,
+# kể cả khi clone bằng Git for Windows (mặc định core.autocrlf=true đổi sang CRLF → script .sh báo lỗi "\r").
+*.sh            text eol=lf
+*.yml           text eol=lf
+*.yaml          text eol=lf
+*.Dockerfile    text eol=lf
+Dockerfile*     text eol=lf
+*.sql           text eol=lf
+*.py            text eol=lf
+*.toml          text eol=lf
+*.lock          text eol=lf
+.env.example    text eol=lf
+.python-version text eol=lf
+# Script PowerShell chạy trên Windows → CRLF cho Notepad/PowerShell 5.1 hiển thị chuẩn
+*.ps1           text eol=crlf

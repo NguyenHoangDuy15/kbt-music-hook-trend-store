@@ -140,3 +140,24 @@ export const useLlmUsage = (recent = 50) =>
     queryKey: ['llm', 'usage', recent],
     queryFn: () => unwrap(api.GET('/api/llm/usage', { params: { query: { recent } } })),
   })
+
+// --- Bước 10: đăng nhập web bằng khóa API (chỉ khi server bật Auth) ---
+export const useAuth = () =>
+  useQuery({ queryKey: ['auth', 'me'], queryFn: () => unwrap(api.GET('/api/auth/me')), staleTime: 5 * 60_000 })
+
+export const useLogin = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (key: string) => unwrap(api.POST('/api/auth/login', { body: { key } })),
+    // Đăng nhập xong → tải lại MỌI dữ liệu (trước đó toàn 401)
+    onSuccess: () => qc.invalidateQueries(),
+  })
+}
+
+export const useLogout = () => {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => unwrap(api.POST('/api/auth/logout')),
+    onSuccess: () => qc.resetQueries(),
+  })
+}

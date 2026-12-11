@@ -51,3 +51,8 @@ models/*.bin
 
 # ---- Dữ liệu mẫu chạy thật từ actor (có tên/tiểu sử creator thật) ----
 docs/samples/
+
+# Bước 10: dữ liệu + bí mật trên server (deploy/.env đã bị chặn bởi dòng .env ở trên)
+transfer/
+deploy/transfer/
+deploy/backups/

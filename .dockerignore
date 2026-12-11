@@ -1,0 +1,18 @@
+# Những thứ KHÔNG gửi vào Docker khi build image: nhẹ hơn, nhanh hơn, và không lọt bí mật vào image.
+.git
+**/node_modules
+**/bin
+**/obj
+**/dist
+**/.venv
+**/efbundle
+.env
+.env.*
+!.env.example
+deploy/.env
+deploy/backups
+deploy/transfer
+transfer
+data
+docs
+**/*.mp4

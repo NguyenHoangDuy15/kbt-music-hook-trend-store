@@ -1189,6 +1189,190 @@
           }
         }
       }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Trạng thái đăng nhập của trình duyệt hiện tại",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Đăng nhập web bằng khóa API (đặt cookie 30 ngày)",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Đăng xuất web (xóa cookie)",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/export/videos": {
+      "get": {
+        "tags": [
+          "Export"
+        ],
+        "summary": "Xuất video tăng dần theo last_seen_at (cho hệ thống khác đồng bộ)",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "afterId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportPageOfVideoExport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/export/analyses": {
+      "get": {
+        "tags": [
+          "Export"
+        ],
+        "summary": "Xuất kết quả phân tích hook theo id tăng dần (gửi lại next.afterId)",
+        "parameters": [
+          {
+            "name": "afterId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportPageOfAnalysisExport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/export/sounds": {
+      "get": {
+        "tags": [
+          "Export"
+        ],
+        "summary": "Xuất nhạc tăng dần theo last_seen (cho hệ thống khác đồng bộ)",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "afterId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportPageOfSoundExport"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1443,6 +1627,153 @@
           }
         }
       },
+      "AnalysisExport": {
+        "required": [
+          "id",
+          "videoId",
+          "depth",
+          "model",
+          "promptVersion",
+          "hookTypePrimary",
+          "hookTypesSecondary",
+          "hookText",
+          "hookTemplate",
+          "hookModality",
+          "format",
+          "shotScale",
+          "pov",
+          "musicRole",
+          "emotion",
+          "ctaType",
+          "productCategory",
+          "onScreenText",
+          "transcript03s",
+          "cutsPerSec",
+          "confidence",
+          "analyzedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "videoId": {
+            "type": "string"
+          },
+          "depth": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "promptVersion": {
+            "type": "string"
+          },
+          "hookTypePrimary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hookTypesSecondary": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hookText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hookTemplate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hookModality": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "format": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "shotScale": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pov": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "musicRole": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "emotion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ctaType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "productCategory": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "onScreenText": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "transcript03s": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "cutsPerSec": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "confidence": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "analyzedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "AnalysisStatus": {
         "required": [
           "analyzer",
@@ -1517,6 +1848,35 @@
           "estimatedUsdPerVideo": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "AuthState": {
+        "required": [
+          "enabled",
+          "loggedIn",
+          "name",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "loggedIn": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "role": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -1656,6 +2016,22 @@
           "count": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "Cursor": {
+        "required": [
+          "since",
+          "afterId"
+        ],
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "afterId": {
+            "type": "string"
           }
         }
       },
@@ -1916,6 +2292,93 @@
           "plays": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "ExportPageOfAnalysisExport": {
+        "required": [
+          "items",
+          "hasMore",
+          "next"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalysisExport"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "next": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Cursor"
+              }
+            ]
+          }
+        }
+      },
+      "ExportPageOfSoundExport": {
+        "required": [
+          "items",
+          "hasMore",
+          "next"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SoundExport"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "next": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Cursor"
+              }
+            ]
+          }
+        }
+      },
+      "ExportPageOfVideoExport": {
+        "required": [
+          "items",
+          "hasMore",
+          "next"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VideoExport"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "next": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Cursor"
+              }
+            ]
           }
         }
       },
@@ -2652,6 +3115,17 @@
           }
         }
       },
+      "LoginRequest": {
+        "required": [
+          "key"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          }
+        }
+      },
       "MediaDto": {
         "required": [
           "hasMp4",
@@ -3210,6 +3684,84 @@
           }
         }
       },
+      "SoundExport": {
+        "required": [
+          "musicId",
+          "title",
+          "authorName",
+          "isOriginal",
+          "isCommerceMusic",
+          "hasCommerceRight",
+          "durationS",
+          "spotifyId",
+          "appleId",
+          "firstSeen",
+          "lastSeen"
+        ],
+        "type": "object",
+        "properties": {
+          "musicId": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authorName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isOriginal": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "isCommerceMusic": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "hasCommerceRight": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "durationS": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "spotifyId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "appleId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "firstSeen": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSeen": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "SoundVideo": {
         "required": [
           "videoId",
@@ -3501,6 +4053,160 @@
           }
         }
       },
+      "VideoExport": {
+        "required": [
+          "videoId",
+          "url",
+          "caption",
+          "createdAt",
+          "durationS",
+          "authorId",
+          "authorHandle",
+          "musicId",
+          "musicTitle",
+          "language",
+          "isAd",
+          "isBranded",
+          "isPhoto",
+          "usConfidence",
+          "hashtags",
+          "statsAt",
+          "plays",
+          "likes",
+          "comments",
+          "shares",
+          "saves",
+          "firstSeenAt",
+          "lastSeenAt"
+        ],
+        "type": "object",
+        "properties": {
+          "videoId": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "caption": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "durationS": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "authorId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authorHandle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "musicId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "musicTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isAd": {
+            "type": "boolean"
+          },
+          "isBranded": {
+            "type": "boolean"
+          },
+          "isPhoto": {
+            "type": "boolean"
+          },
+          "usConfidence": {
+            "type": "string"
+          },
+          "hashtags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "statsAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "plays": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "likes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "comments": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "shares": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "saves": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int64"
+          },
+          "firstSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "VideoItem": {
         "required": [
           "videoId",
@@ -3733,6 +4439,12 @@
     },
     {
       "name": "Sounds"
+    },
+    {
+      "name": "Auth"
+    },
+    {
+      "name": "Export"
     }
   ]
 }

@@ -1439,6 +1439,233 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Trạng thái đăng nhập của trình duyệt hiện tại */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuthState"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đăng nhập web bằng khóa API (đặt cookie 30 ngày) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LoginRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Đăng xuất web (xóa cookie) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xuất video tăng dần theo last_seen_at (cho hệ thống khác đồng bộ) */
+        get: {
+            parameters: {
+                query?: {
+                    since?: string;
+                    afterId?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExportPageOfVideoExport"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/analyses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xuất kết quả phân tích hook theo id tăng dần (gửi lại next.afterId) */
+        get: {
+            parameters: {
+                query?: {
+                    afterId?: number;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExportPageOfAnalysisExport"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export/sounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xuất nhạc tăng dần theo last_seen (cho hệ thống khác đồng bộ) */
+        get: {
+            parameters: {
+                query?: {
+                    since?: string;
+                    afterId?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExportPageOfSoundExport"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1500,6 +1727,34 @@ export interface components {
             prepareJobId: string;
             analyzeJobId: string;
         };
+        AnalysisExport: {
+            /** Format: int64 */
+            id: number;
+            videoId: string;
+            depth: string;
+            model: string;
+            promptVersion: string;
+            hookTypePrimary: null | string;
+            hookTypesSecondary: string[];
+            hookText: null | string;
+            hookTemplate: null | string;
+            hookModality: null | string;
+            format: null | string;
+            shotScale: null | string;
+            pov: null | string;
+            musicRole: null | string;
+            emotion: null | string;
+            ctaType: null | string;
+            productCategory: null | string;
+            onScreenText: null | string;
+            transcript03s: null | string;
+            /** Format: double */
+            cutsPerSec: null | number;
+            /** Format: double */
+            confidence: null | number;
+            /** Format: date-time */
+            analyzedAt: string;
+        };
         AnalysisStatus: {
             analyzer: string;
             model: string;
@@ -1523,6 +1778,12 @@ export interface components {
             pendingFull: number;
             /** Format: double */
             estimatedUsdPerVideo: number;
+        };
+        AuthState: {
+            enabled: boolean;
+            loggedIn: boolean;
+            name: null | string;
+            role: null | string;
         };
         ChartPoint: {
             /** Format: date-time */
@@ -1564,6 +1825,11 @@ export interface components {
             ai: string;
             /** Format: int32 */
             count: number;
+        };
+        Cursor: {
+            /** Format: date-time */
+            since: string;
+            afterId: string;
         };
         DictionaryBuildEnqueued: {
             jobId: string;
@@ -1632,6 +1898,21 @@ export interface components {
             format: null | string;
             /** Format: int64 */
             plays: number;
+        };
+        ExportPageOfAnalysisExport: {
+            items: components["schemas"]["AnalysisExport"][];
+            hasMore: boolean;
+            next: null | components["schemas"]["Cursor"];
+        };
+        ExportPageOfSoundExport: {
+            items: components["schemas"]["SoundExport"][];
+            hasMore: boolean;
+            next: null | components["schemas"]["Cursor"];
+        };
+        ExportPageOfVideoExport: {
+            items: components["schemas"]["VideoExport"][];
+            hasMore: boolean;
+            next: null | components["schemas"]["Cursor"];
         };
         HashtagStat: {
             tag: string;
@@ -1831,6 +2112,9 @@ export interface components {
             daily: components["schemas"]["LlmDayRow"][];
             recent: components["schemas"]["LlmCallDto"][];
         };
+        LoginRequest: {
+            key: string;
+        };
         MediaDto: {
             hasMp4: boolean;
             /** Format: double */
@@ -1983,6 +2267,22 @@ export interface components {
             lastSeen: string;
             tikTokUrl: string;
         };
+        SoundExport: {
+            musicId: string;
+            title: null | string;
+            authorName: null | string;
+            isOriginal: null | boolean;
+            isCommerceMusic: null | boolean;
+            hasCommerceRight: null | boolean;
+            /** Format: int32 */
+            durationS: null | number;
+            spotifyId: null | string;
+            appleId: null | string;
+            /** Format: date-time */
+            firstSeen: string;
+            /** Format: date-time */
+            lastSeen: string;
+        };
         SoundVideo: {
             videoId: string;
             url: string;
@@ -2047,6 +2347,41 @@ export interface components {
             media: null | components["schemas"]["MediaDto"];
             analysis: null | components["schemas"]["AnalysisDto"];
             label: null | components["schemas"]["LabelDto"];
+        };
+        VideoExport: {
+            videoId: string;
+            url: string;
+            caption: null | string;
+            /** Format: date-time */
+            createdAt: null | string;
+            /** Format: int32 */
+            durationS: null | number;
+            authorId: null | string;
+            authorHandle: null | string;
+            musicId: null | string;
+            musicTitle: null | string;
+            language: null | string;
+            isAd: boolean;
+            isBranded: boolean;
+            isPhoto: boolean;
+            usConfidence: string;
+            hashtags: string[];
+            /** Format: date-time */
+            statsAt: null | string;
+            /** Format: int64 */
+            plays: null | number;
+            /** Format: int64 */
+            likes: null | number;
+            /** Format: int64 */
+            comments: null | number;
+            /** Format: int64 */
+            shares: null | number;
+            /** Format: int64 */
+            saves: null | number;
+            /** Format: date-time */
+            firstSeenAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
         };
         VideoItem: {
             videoId: string;

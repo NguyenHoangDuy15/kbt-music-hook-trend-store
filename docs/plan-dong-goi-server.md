@@ -1,6 +1,6 @@
 # Kế hoạch: đóng gói TrendHub lên server và mở API cho tech lead
 
-> Trạng thái: **bản nháp chờ tech lead chốt** (11/12/2026). Mọi giá tiền là ước tính, cần kiểm tra lại lúc đăng ký.
+> Trạng thái (11/12/2026): **đã chốt chạy trên 1 máy Windows 10 vật lý trong công ty** (WSL2 + Docker Engine, mọi thứ trên cùng máy, mở API trong LAN, có thể thêm Cloudflare Tunnel). Cách làm từng bước: `docs/guide/10-deploy-windows.md`. Hệ thống khác lấy dữ liệu: `docs/api-tich-hop.md`. Phần dưới là bản nháp ban đầu (VPS / cloud), giữ lại để tham khảo. Mọi giá tiền là ước tính, cần kiểm tra lại lúc đăng ký.
 
 ## 1. Mục tiêu và khi nào coi là xong
 - Dữ liệu (Postgres + file ảnh/khung hình/MP4) **không nằm trên laptop** nữa. Laptop tắt thì hệ thống vẫn chạy chuỗi hằng tuần.

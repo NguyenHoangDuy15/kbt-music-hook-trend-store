@@ -9,6 +9,7 @@
     <PackageReference Include="coverlet.collector" />
     <!-- Testcontainers: mỗi lần test tự bật 1 container Postgres sạch rồi xóa -->
     <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\TrendHub.Infrastructure\TrendHub.Infrastructure.csproj" />
@@ -19,6 +20,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\TrendHub.Application\TrendHub.Application.csproj" />
+    <!-- Bước 10: test khóa API + endpoint xuất dữ liệu -->
+    <ProjectReference Include="..\..\src\TrendHub.Api\TrendHub.Api.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

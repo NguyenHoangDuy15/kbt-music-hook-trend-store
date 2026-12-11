@@ -1,6 +1,10 @@
+using System.Threading.RateLimiting;
 using Hangfire;
+using Hangfire.Dashboard;
+using Microsoft.AspNetCore.HttpOverrides;
 using Scalar.AspNetCore;
 using TrendHub.Api.Endpoints;
+using TrendHub.Api.Security;
 using TrendHub.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -23,6 +27,34 @@ builder.Services.AddTrendHubIngestion(builder.Configuration);
 // Api chỉ là Hangfire CLIENT (đẩy job vào hàng đợi + xem dashboard), KHÔNG chạy job — Worker chạy.
 builder.Services.AddTrendHubHangfire(builder.Configuration);
 builder.Services.AddOpenApi();
+
+// --- Bước 10: chạy trên server ---
+// Khóa API: local Auth:Enabled=false (không cần khóa); server bật bằng biến môi trường Auth__Enabled=true.
+builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.Section));
+builder.Services.AddSingleton<ApiKeyStore>();
+// Giới hạn tần suất theo TỪNG khóa (không có khóa → theo IP). Vượt → 429, hệ thống gọi chờ rồi thử lại.
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+    {
+        if (!ctx.Request.Path.StartsWithSegments("/api")) return RateLimitPartition.GetNoLimiter("web");
+        var who = ctx.Caller()?.Name ?? "ip:" + ctx.Connection.RemoteIpAddress;
+        var perMinute = ctx.RequestServices.GetRequiredService<Microsoft.Extensions.Options.IOptions<AuthOptions>>().Value.RequestsPerMinute;
+        return RateLimitPartition.GetFixedWindowLimiter(who, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = perMinute, Window = TimeSpan.FromMinutes(1), QueueLimit = 0,
+        });
+    });
+});
+// Đứng sau proxy (Cloudflare Tunnel) → tin header X-Forwarded-For/Proto để biết IP thật và https.
+// Xóa danh sách proxy tin cậy mặc định (chỉ 127.0.0.1) vì proxy nằm ở container khác trong mạng Docker nội bộ.
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.KnownIPNetworks.Clear();
+    o.KnownProxies.Clear();
+});
 // Mặc định ASP.NET nhận cả số viết dạng chuỗi ("12") → OpenAPI ghi kiểu "number | string" và frontend phải xử lý cả 2.
 // Strict: số chỉ là số → type TypeScript sinh ra gọn, đúng (number).
 builder.Services.ConfigureHttpJsonOptions(o =>
@@ -30,12 +62,24 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
+app.UseStaticFiles();                       // web React đã build nằm trong wwwroot (chỉ có trong bản Docker)
+app.UseMiddleware<ApiKeyMiddleware>();      // chặn /api/* và /hangfire khi Auth:Enabled
+app.UseRateLimiter();                       // sau ApiKeyMiddleware để biết tên khóa
+
+var auth = app.Services.GetRequiredService<ApiKeyStore>();
+if (auth.Enabled && !auth.HasKeys)
+    app.Logger.LogWarning("Auth:Enabled=true nhưng chưa có khóa nào (Auth:Keys) → mọi request /api sẽ bị 401.");
+
 app.MapOpenApi();                // GET /openapi/v1.json → frontend sinh type TypeScript từ đây
 app.MapScalarApiReference(o => o.WithTitle("TrendHub API"));   // GET /scalar → giao diện thử API
 
 // Dashboard Hangfire: xem job đang chạy / lỗi / lịch, bấm "Trigger now".
-// Mặc định CHỈ cho truy cập từ chính máy này (localhost) → an toàn khi chạy local.
-app.MapHangfireDashboard("/hangfire", new DashboardOptions { DashboardTitle = "TrendHub jobs" });
+// Local: mặc định CHỈ cho truy cập từ chính máy này (localhost).
+// Server (Auth bật): ApiKeyMiddleware đã chỉ cho khóa admin đi qua → Hangfire không cần chặn thêm.
+app.MapHangfireDashboard("/hangfire", auth.Enabled
+    ? new DashboardOptions { DashboardTitle = "TrendHub jobs", Authorization = [new PassThroughDashboardFilter()] }
+    : new DashboardOptions { DashboardTitle = "TrendHub jobs" });
 
 app.MapHealthEndpoints();
 app.MapCatalogEndpoints();
@@ -49,5 +93,20 @@ app.MapMediaEndpoints();
 app.MapAnalysisEndpoints();
 app.MapDictionaryEndpoints();
 app.MapLlmUsageEndpoints();
+app.MapAuthEndpoints();
+app.MapExportEndpoints();
+
+// Đường /api/... không tồn tại → 404 JSON (không trả trang web, dễ hiểu hơn cho hệ thống gọi API).
+app.Map("/api/{**rest}", () => Results.NotFound(new { error = "Không có endpoint này. Xem /scalar." }))
+    .ExcludeFromDescription();
+// Mọi đường khác (/videos/123, /sounds…) → index.html để React Router tự hiển thị đúng trang.
+if (app.Environment.WebRootPath is { } root && File.Exists(Path.Combine(root, "index.html")))
+    app.MapFallbackToFile("index.html");
 
 app.Run();
+
+/// <summary>Cho qua mọi request tới dashboard — việc kiểm tra khóa admin đã làm ở ApiKeyMiddleware.</summary>
+sealed class PassThroughDashboardFilter : IDashboardAuthorizationFilter
+{
+    public bool Authorize(DashboardContext context) => true;
+}

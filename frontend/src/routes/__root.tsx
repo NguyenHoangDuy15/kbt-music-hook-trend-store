@@ -10,6 +10,7 @@ import {
   Video,
 } from 'lucide-react'
 import { useOverview } from '@/api/queries'
+import { AccountBox, AuthGate } from '@/components/auth'
 import { Empty } from '@/components/page'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -34,6 +35,7 @@ const NAV = [
 function RootLayout() {
   return (
     <TooltipProvider>
+      <AuthGate>
       <div className="flex min-h-screen bg-muted/30">
         <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r bg-background p-4 md:flex">
           <Link to="/" className="mb-6 px-2 text-lg font-semibold tracking-tight">
@@ -53,6 +55,7 @@ function RootLayout() {
             ))}
           </nav>
           <SpendFooter />
+          <AccountBox />
         </aside>
 
         <div className="min-w-0 flex-1">
@@ -70,6 +73,7 @@ function RootLayout() {
           </main>
         </div>
       </div>
+      </AuthGate>
       <Toaster position="bottom-right" richColors />
     </TooltipProvider>
   )

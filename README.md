@@ -24,6 +24,22 @@ Kho dữ liệu trend TikTok **US**, cập nhật hằng tuần:
 - Kế hoạch đầy đủ: [docs/PLAN.md](docs/PLAN.md)
 - Hướng dẫn từng bước (vừa làm vừa học): [docs/guide/](docs/guide/)
 - Ghi chú nghiên cứu (nguồn, giá, lý do chọn công nghệ): [docs/research/](docs/research/)
+- **Đưa lên server Windows 10**: [docs/guide/10-deploy-windows.md](docs/guide/10-deploy-windows.md)
+- **Cho hệ thống khác lấy dữ liệu qua API**: [docs/api-tich-hop.md](docs/api-tich-hop.md)
+
+## Deploy lên server (Windows 10, WSL2 + Docker) — tóm tắt
+Chi tiết, lý do và cách xử lý lỗi ở [guide 10](docs/guide/10-deploy-windows.md). Thứ tự:
+1. **PowerShell (admin):** `wsl --install -d Ubuntu-24.04` → khởi động lại → `wsl --update` (mục 3).
+2. **Trong Ubuntu:** cài Docker Engine (mục 4), rồi:
+   ```bash
+   git clone https://github.com/NguyenHoangDuy15/kbt-music-hook-trend-store.git ~/trendhub && cd ~/trendhub
+   ./deploy/scripts/init-env.sh && nano deploy/.env        # dán APIFY_TOKEN, ANTHROPIC_API_KEY
+   docker compose -f deploy/compose.yml build
+   ./deploy/scripts/import-on-server.sh /mnt/c/trendhub-transfer/<gói-từ-laptop>.tar   # mục 6 (bỏ qua nếu bắt đầu DB trống)
+   docker compose -f deploy/compose.yml up -d
+   ```
+3. **Tự chạy khi khởi động:** chép `deploy/windows/*.ps1` vào `C:\trendhub`, rồi chạy `install-autostart.ps1` bằng quyền admin (mục 7).
+4. Mở `http://<IP-máy>:8080` và đăng nhập bằng khóa admin (`grep ^API_KEY_ADMIN= deploy/.env`).
 
 ## Chạy nhanh (sẽ hoàn thiện dần theo từng bước)
 
