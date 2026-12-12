@@ -50,6 +50,12 @@ public sealed class HashtagActorOptions
 /// </summary>
 public sealed class VideoActorOptions
 {
+    /// <summary>
+    /// Công tắc lấy video (tốn tiền Apify). false → chuỗi hằng tuần chỉ chạy hashtag → nhạc → 150 nhạc hot,
+    /// nút "Lấy thêm video" bị khóa, job video tự từ chối. TẮT từ 12/12/2026 để tập trung nhạc + hashtag.
+    /// Bật lại: appsettings "Apify:VideoActor:Enabled": true hoặc biến môi trường Apify__VideoActor__Enabled=true.
+    /// </summary>
+    public bool Enabled { get; set; } = true;
     public string ActorId { get; set; } = "nextgensda~tiktok-scraper";
     /// <summary>Giá 1 dòng video (tab Pricing): $0.18 / 1,000.</summary>
     public decimal PricePer1000Usd { get; set; } = 0.18m;

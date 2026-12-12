@@ -1,7 +1,9 @@
 using Hangfire;
+using Microsoft.Extensions.Options;
 using TrendHub.Application.Budget;
 using TrendHub.Application.Ingestion;
 using TrendHub.Domain;
+using TrendHub.Infrastructure.Apify;
 using TrendHub.Infrastructure.Ingestion;
 using TrendHub.Infrastructure.Jobs;
 
@@ -37,23 +39,24 @@ public static class IngestEndpoints
         // ---- Nút "Lấy thêm video" cho 1 hashtag / từ khóa / sound ----
         // Xem trước (không chạy gì, không tốn tiền): khóa nút + hiện ước tính trước khi bấm
         app.MapGet("/api/collect/check", async (string? kind, string? value, IBudgetGuard budget, IVideoSource source,
-            VideoCollectPlanner planner, JobStorage storage, CancellationToken ct) =>
+            VideoCollectPlanner planner, JobStorage storage, IOptions<ApifyOptions> apify, CancellationToken ct) =>
         {
             // Chưa nhập gì → ước tính với 1 từ khóa bất kỳ (mọi loại đều xin ManualItems video, cùng giá)
             var k = Enum.TryParse<SeedKind>(kind, true, out var parsed) ? parsed : SeedKind.Keyword;
             return await CheckCollectAsync(k, string.IsNullOrWhiteSpace(value) ? "preview" : value.Trim(),
-                budget, source, planner, storage, ct);
+                budget, source, planner, storage, apify.Value, ct);
         })
         .WithTags("Ingest")
         .WithSummary("Nút \"Lấy thêm video\" bấm được không, chi phí ước tính (không chạy gì)");
 
         app.MapPost("/api/collect", async (CollectRequest req, IBudgetGuard budget, IVideoSource source,
-            VideoCollectPlanner planner, IBackgroundJobClient jobs, JobStorage storage, CancellationToken ct) =>
+            VideoCollectPlanner planner, IBackgroundJobClient jobs, JobStorage storage, IOptions<ApifyOptions> apify,
+            CancellationToken ct) =>
         {
             if (!Enum.TryParse<SeedKind>(req.Kind, true, out var kind) || string.IsNullOrWhiteSpace(req.Value)
                 || req.Value.Length > 100)
                 return Results.BadRequest(new { error = "kind phải là hashtag | keyword | sound, value 1–100 ký tự" });
-            var check = await CheckCollectAsync(kind, req.Value.Trim(), budget, source, planner, storage, ct);
+            var check = await CheckCollectAsync(kind, req.Value.Trim(), budget, source, planner, storage, apify.Value, ct);
             if (!check.Allowed)
                 return Results.Conflict(new Refused(check.Reason ?? "Không đủ ngân sách", check.NextAllowedAt));
             var estimate = check.EstimateUsd;
@@ -81,8 +84,10 @@ public static class IngestEndpoints
     }
 
     private static async Task<SoundEndpoints.ActionCheck> CheckCollectAsync(SeedKind kind, string value, IBudgetGuard budget,
-        IVideoSource source, VideoCollectPlanner planner, JobStorage storage, CancellationToken ct)
+        IVideoSource source, VideoCollectPlanner planner, JobStorage storage, ApifyOptions apify, CancellationToken ct)
     {
+        if (!apify.VideoActor.Enabled)
+            return new SoundEndpoints.ActionCheck(false, "Lấy video đang tạm tắt (chỉ lấy nhạc + hashtag)", null, 0m);
         // Ước tính bằng đúng kế hoạch job sẽ chạy (BuildManualAsync chỉ đọc DB, chưa tiêu tiền)
         var plan = await planner.BuildManualAsync(kind, value, ct);
         var estimate = source.EstimateCostUsd(plan.Query.MaxItems);
