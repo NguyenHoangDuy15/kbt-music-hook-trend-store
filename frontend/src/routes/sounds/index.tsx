@@ -17,6 +17,12 @@ import { fmtCompact, fmtInt, fmtScore, fmtWeek, timeAgo } from '@/lib/format'
 
 type Search = { tab?: 'hot' | 'all'; q?: string; page?: number }
 
+/**
+ * Trang "/sounds": 2 tab.
+ *   - "Nhạc hot": 150 bài của tuần (useHotSounds → GET /api/sounds/hot), xuất CSV (GET /api/sounds/hot/export.csv),
+ *     nút "Lấy thêm nhạc hot mới" (RefreshSoundsButton → GET/POST /api/sounds/refresh, tốn tiền Apify).
+ *   - "Tất cả bài": tìm mờ theo tên (useSoundSearch → GET /api/sounds?q=).
+ */
 export const Route = createFileRoute('/sounds/')({
   // Tham số trên URL (?tab=all&q=...&page=2) → F5 / gửi link vẫn giữ đúng chỗ đang xem
   validateSearch: (s: Record<string, unknown>): Search => ({
@@ -77,6 +83,7 @@ function SoundsPage() {
   )
 }
 
+/** Bảng 150 bài hot, có ô lọc nhanh tại trình duyệt; bài mới thêm sau lần bấm nút được gắn nhãn "Mới thêm". */
 function HotTable({ items, before }: { items: S['HotSoundDto'][]; before: Set<string> | null }) {
   const [filter, setFilter] = useState('')
   const rows = useMemo(() => {
@@ -144,6 +151,7 @@ function HotTable({ items, before }: { items: S['HotSoundDto'][]; before: Set<st
   )
 }
 
+/** Tab tìm mọi bài trong kho (core.sound), phân trang ở server. */
 function AllSounds({ q, page }: { q: string; page: number }) {
   const navigate = useNavigate({ from: Route.fullPath })
   const [text, setText] = useState(q)

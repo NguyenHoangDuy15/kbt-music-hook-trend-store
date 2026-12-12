@@ -8,6 +8,9 @@ using TrendHub.Domain.Analytics;
 using TrendHub.Domain.Core;
 using TrendHub.Infrastructure.Persistence;
 
+// Bước 7a (miễn phí): MP4 → đặc trưng (độ dài, cắt cảnh, nhịp, lời nói, khung hình).
+// Đọc: core.media_asset (Mp4) + file trên S3. Ghi: analytics.video_media_feature, S3 frames/..., core.media_asset (kind Frame).
+// Gọi từ: MediaPrepareJob (sau MediaDownloadJob trong AnalysisChain).
 namespace TrendHub.Infrastructure.Analysis;
 
 public sealed record MediaPrepareSummary(int Candidates, int Prepared, int Failed, int WithSpeech, int Fast, int Medium, int Slow);
@@ -30,6 +33,7 @@ public sealed class MediaPrepareService(
     public async Task<MediaPrepareSummary> RunAsync(CancellationToken ct)
     {
         var o = options.Value;
+        // Chọn MP4 chưa có đặc trưng, hoặc có nhưng làm bằng cách cắt cũ (đổi Version → làm lại cả kho)
         var version = FfmpegExtractor.Version;
         var items = await (from a in db.MediaAssets
                            where a.Kind == MediaKind.Mp4
@@ -43,6 +47,7 @@ public sealed class MediaPrepareService(
         await Parallel.ForEachAsync(items, new ParallelOptions { MaxDegreeOfParallelism = o.PrepareParallelism, CancellationToken = ct },
             async (item, token) =>
             {
+                // Mỗi video 1 thư mục tạm riêng (song song không giẫm lên nhau), xóa trong finally
                 var work = Path.Combine(Path.GetTempPath(), "trendhub-media", item.VideoId + "-" + Guid.NewGuid().ToString("N")[..8]);
                 try
                 {
@@ -69,6 +74,7 @@ public sealed class MediaPrepareService(
         return summary;
     }
 
+    /// <summary>1 video: S3 → file tạm → ffmpeg → Whisper → đẩy khung hình lên S3 → dựng VideoMediaFeature (chưa lưu DB).</summary>
     private async Task<Prepared> PrepareOneAsync(Item item, string work, AnalysisOptions o, CancellationToken ct)
     {
         Directory.CreateDirectory(work);
@@ -93,6 +99,7 @@ public sealed class MediaPrepareService(
             keys.Add(key);
         }
 
+        // Nhịp = số lần cắt cảnh / giây → Slow / Medium / Fast theo ngưỡng trong AnalysisOptions
         double? cps = media.DurationS is > 0 ? Math.Round(media.CutTimes.Count / media.DurationS.Value, 3) : null;
         return new Prepared(new VideoMediaFeature
         {
@@ -111,6 +118,7 @@ public sealed class MediaPrepareService(
         }, frames, item.DeleteAfter);
     }
 
+    /// <summary>Ghi DB một lượt ở cuối (DbContext không dùng được từ nhiều luồng song song).</summary>
     private async Task SaveAsync(List<Prepared> results, CancellationToken ct)
     {
         if (results.Count == 0) return;

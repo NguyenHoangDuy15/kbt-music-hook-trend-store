@@ -10,8 +10,14 @@ import { ErrorBox, Loading, PageHeader, Section } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
 import { fmtCompact, fmtInt, fmtScore, fmtWeek } from '@/lib/format'
 
+/**
+ * Trang "/hashtags": hashtag nổi của tuần (treemap + bảng) và heatmap "đăng lúc nào thì lên" (thứ × giờ New York).
+ * Dữ liệu: useHashtags → GET /api/hashtags/top; useHeatmap → GET /api/videos/heatmap.
+ * Bấm 1 hashtag → /videos?hashtag=… để xem video của tag đó.
+ */
 export const Route = createFileRoute('/hashtags')({ component: HashtagsPage })
 
+// Thứ tự khớp HeatCell.day của API: 0 = thứ 2 … 6 = Chủ nhật
 const DAYS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN']
 
 function HashtagsPage() {
@@ -39,6 +45,7 @@ function HashtagsPage() {
   )
 }
 
+/** Ô càng to = càng nhiều video dùng tag; màu càng đậm = điểm trung bình càng cao. */
 function Treemap({ items }: { items: S['HashtagStat'][] }) {
   const navigate = useNavigate()
   const option = useMemo(() => {
@@ -69,6 +76,7 @@ function Treemap({ items }: { items: S['HashtagStat'][] }) {
   return <EChart option={option} height={380} onClick={onClick} ariaLabel="Treemap các hashtag theo số video và điểm trung bình" />
 }
 
+/** Lưới 7 ngày × 24 giờ: màu = số video đăng ở khung giờ đó (chỉ video sạch của tuần). */
 function Heatmap({ cells }: { cells: S['HeatCell'][] }) {
   const option = useMemo(() => {
     const max = Math.max(1, ...cells.map((c) => c.videos))

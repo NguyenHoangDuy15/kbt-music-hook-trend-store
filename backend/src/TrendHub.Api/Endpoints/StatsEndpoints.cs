@@ -6,6 +6,8 @@ using TrendHub.Domain;
 using TrendHub.Infrastructure.Jobs;
 using TrendHub.Infrastructure.Persistence;
 
+// Endpoint: GET /api/stats/overview (trang Tổng quan + thanh ngân sách), GET /api/runs (trang Lịch sử chạy),
+//           POST /api/analytics/recompute (tính lại điểm miễn phí). Đọc gần như mọi bảng chính; chỉ ghi qua job.
 namespace TrendHub.Api.Endpoints;
 
 /// <summary>Tổng quan kho + lịch sử các lần chạy Apify (trang chủ dashboard ở Bước 6).</summary>
@@ -51,6 +53,7 @@ public static class StatsEndpoints
             var hotByWeek = await db.WeeklyHotSounds.GroupBy(h => h.Week)
                 .Select(x => new { Week = x.Key, N = x.Count() }).ToDictionaryAsync(x => x.Week, x => x.N, ct);
 
+            // Tỉ lệ trên tổng video trong kho (vd 0,12 = 12% là bài ảnh)
             double Ratio(int n) => videos == 0 ? 0 : Math.Round((double)n / videos, 4);
             return new Overview(
                 videos,
@@ -83,6 +86,7 @@ public static class StatsEndpoints
         g.MapPost("/analytics/recompute", (DateOnly? week, IBackgroundJobClient jobs) =>
         {
             var score = jobs.Enqueue<ScoreJob>(j => j.RunAsync(week, CancellationToken.None));
+            // 2 job sau chạy song song, cả 2 đều chờ ScoreJob xong
             var hot = jobs.ContinueJobWith<WeeklyHotSoundJob>(score, j => j.RunAsync(week, CancellationToken.None));
             var seeds = jobs.ContinueJobWith<SeedRefreshJob>(score, j => j.RunAsync(week, CancellationToken.None));
             return Results.Accepted($"/api/jobs/{score}", new Recompute(week, score, hot, seeds));

@@ -4,6 +4,10 @@ using TrendHub.Application.Ingestion;
 using TrendHub.Domain;
 using TrendHub.Infrastructure.Persistence;
 
+// Endpoint: GET /api/videos (lọc + sắp xếp + phân trang), /api/videos/{id}, /api/videos/heatmap.
+// Đọc: analytics.video_score_weekly (gốc), core.video/author/sound/video_hashtag/video_snapshot/video_source/seed/media_asset,
+//      analytics.video_media_feature, video_analysis, video_label. Không ghi gì.
+// Web: routes/videos/index.tsx (danh sách), videos/$id.tsx (chi tiết), hashtags.tsx (heatmap), sounds/$id.tsx.
 namespace TrendHub.Api.Endpoints;
 
 /// <summary>Tra cứu video đã chấm điểm. Mọi số liệu lấy từ analytics.video_score_weekly của 1 tuần.</summary>
@@ -51,6 +55,7 @@ public static class VideoEndpoints
             var size = Math.Clamp(pageSize ?? 20, 1, 100);
             if (w is null) return new VideoPage(null, 0, p, size, []);
 
+            // Truy vấn gốc: điểm của tuần nối video. Các bộ lọc dưới đây chỉ THÊM điều kiện WHERE (EF dịch thành 1 câu SQL)
             var q = from s in db.VideoScores
                     join v in db.Videos on s.VideoId equals v.VideoId
                     where s.Week == w
@@ -83,6 +88,7 @@ public static class VideoEndpoints
                 _ => q.OrderByDescending(x => x.s.Score),
             };
 
+            // Đếm tổng (để web vẽ phân trang) rồi lấy đúng 1 trang; tên creator/nhạc/hashtag lấy bằng subquery trong cùng câu SQL
             var total = await q.CountAsync(ct);
             var rows = await q.Skip((p - 1) * size).Take(size)
                 .Select(x => new
@@ -102,7 +108,7 @@ public static class VideoEndpoints
         {
             var v = await db.Videos.FirstOrDefaultAsync(x => x.VideoId == id, ct);
             if (v is null) return Results.NotFound();
-            var latest = await db.VideoScores.Where(s => s.VideoId == id).OrderByDescending(s => s.Week).FirstOrDefaultAsync(ct);
+            var latest = await db.VideoScores.Where(s => s.VideoId == id).OrderByDescending(s => s.Week).FirstOrDefaultAsync(ct);   // điểm tuần gần nhất
             var handle = await db.Authors.Where(a => a.Id == v.AuthorId).Select(a => a.UniqueId).FirstOrDefaultAsync(ct);
             var music = await db.Sounds.Where(m => m.MusicId == v.MusicId).Select(m => m.Title).FirstOrDefaultAsync(ct);
             var tags = await db.VideoHashtags.Where(h => h.VideoId == id).Select(h => h.Tag).ToArrayAsync(ct);
@@ -163,6 +169,7 @@ public static class VideoEndpoints
         .WithSummary("Video của tuần theo thứ × giờ đăng (giờ New York): số video + điểm trung bình");
     }
 
+    /// <summary>Gộp video + điểm tuần thành 1 dòng trả về. Chưa có điểm (s = null) → số liệu 0.</summary>
     private static VideoItem ToItem(TrendHub.Domain.Analytics.VideoScoreWeekly? s, TrendHub.Domain.Core.Video v,
         string? handle, string? musicTitle, string[] tags) => new(
         v.VideoId, v.Url, v.Caption, v.CreatedAtTiktok, v.DurationS, handle, v.MusicId, musicTitle,

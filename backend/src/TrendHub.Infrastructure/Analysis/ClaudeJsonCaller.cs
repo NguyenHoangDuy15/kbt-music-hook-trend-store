@@ -5,6 +5,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TrendHub.Application.Analysis;
 
+// Cửa DUY NHẤT gọi Claude API trong hệ thống (SDK chính thức Anthropic).
+// Dùng bởi: ClaudeHookAnalyzer (Haiku, phân loại hook) và ClaudeDictionaryWriter (Sonnet, viết từ điển).
+// Ghi: raw.llm_call qua ILlmUsageLog (mỗi lần gọi 1 dòng). Đọc sổ: GET /api/llm/usage.
 namespace TrendHub.Infrastructure.Analysis;
 
 /// <summary>Bảng giá của 1 model (USD / 1 triệu token). CacheRead null = 10% giá vào (đa số model).</summary>
@@ -74,6 +77,7 @@ public sealed class ClaudeJsonCaller(IOptionsMonitor<ClaudeOptions> options, ILl
             throw new InvalidOperationException(error, e);
         }
 
+        // usage: InputTokens = token vào KHÔNG qua cache; cache ghi/đọc tính giá riêng (xem ClaudePrice.Cost)
         var u = response.Usage;
         long cacheWrite = u.CacheCreationInputTokens ?? 0, cacheRead = u.CacheReadInputTokens ?? 0;
         var cost = r.Price.Cost(u.InputTokens, u.OutputTokens, cacheWrite, cacheRead);
@@ -82,6 +86,7 @@ public sealed class ClaudeJsonCaller(IOptionsMonitor<ClaudeOptions> options, ILl
 
         // Đã gọi là đã tính tiền → dừng bất thường vẫn ghi sổ đủ tiền, rồi mới báo lỗi.
         var stop = response.StopReason == "refusal" ? "refusal" : response.StopReason == "max_tokens" ? "max_tokens" : null;
+        // Structured outputs: nội dung trả về là các khối text ghép lại thành đúng 1 JSON theo Schema
         var json = string.Concat(response.Content.Select(b => b.Value).OfType<TextBlock>().Select(t => t.Text));
         var error2 = stop is not null ? $"Claude dừng vì {stop} (không có kết quả, tốn ${cost:0.00000})."
             : string.IsNullOrWhiteSpace(json) ? "Claude không trả về JSON." : null;
@@ -105,6 +110,7 @@ public sealed class ClaudeJsonCaller(IOptionsMonitor<ClaudeOptions> options, ILl
     private static string Trim(string? body) =>
         string.IsNullOrWhiteSpace(body) ? "(không có nội dung)" : body.Length > 400 ? body[..400] + "…" : body;
 
+    /// <summary>Chuỗi cấu hình → mức effort của API; giá trị lạ → low (rẻ nhất).</summary>
     private static Effort ParseEffort(string? value) => value?.Trim().ToLowerInvariant() switch
     {
         "medium" => Effort.Medium,

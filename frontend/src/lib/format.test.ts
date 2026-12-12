@@ -1,3 +1,4 @@
+// Test vitest (pnpm test) cho các hàm định dạng hiển thị và đọc kết quả job — chạy trong Node, không cần trình duyệt.
 import { describe, expect, it } from 'vitest'
 import { fmtCompact, fmtInt, fmtPct, fmtUsd, fmtWeek, timeAgo, waitUntilText } from './format'
 import { isJobFinished, resultNumber } from './jobs'

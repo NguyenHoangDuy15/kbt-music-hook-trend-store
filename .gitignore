@@ -56,3 +56,7 @@ docs/samples/
 transfer/
 deploy/transfer/
 deploy/backups/
+
+# Tài liệu nội bộ, chỉ giữ trên máy (không đưa lên git)
+docs/TONG-KET-HE-THONG.md
+docs/CODE-MAP.md

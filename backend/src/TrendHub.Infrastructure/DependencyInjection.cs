@@ -4,6 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using TrendHub.Infrastructure.Persistence;
 
+// Đăng ký kết nối Postgres + EF Core. 2 connection string, 2 user DB khác quyền:
+//   Trends   (trendhub_app)   → Api/Worker đọc/ghi dữ liệu, KHÔNG sửa được cấu trúc bảng.
+//   Migrator (trendhub_owner) → migration (dotnet ef / efbundle) và Hangfire (tự tạo bảng schema hangfire).
 namespace TrendHub.Infrastructure;
 
 public static class DependencyInjection
@@ -35,6 +38,7 @@ public static class DependencyInjection
         return services;
     }
 
+    /// <summary>Tạo pool kết nối có hiểu kiểu vector (pgvector). Test cũng gọi hàm này để dùng chung 1 pool.</summary>
     public static NpgsqlDataSource BuildDataSource(string connectionString)
     {
         var builder = new NpgsqlDataSourceBuilder(connectionString);
@@ -42,6 +46,7 @@ public static class DependencyInjection
         return builder.Build();
     }
 
+    /// <summary>Cấu hình EF Core dùng chung cho app, test và DesignTimeDbContextFactory.</summary>
     public static void ConfigureDbContext(DbContextOptionsBuilder o, NpgsqlDataSource dataSource) =>
         o.UseNpgsql(dataSource, npgsql =>
             {

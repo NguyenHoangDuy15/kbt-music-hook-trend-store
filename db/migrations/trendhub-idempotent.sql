@@ -578,3 +578,315 @@ BEGIN
 END $EF$;
 COMMIT;
 
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211045234_VideoBrandedAndChannel') THEN
+    ALTER TABLE core.video_source ADD channel text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211045234_VideoBrandedAndChannel') THEN
+    ALTER TABLE core.video ADD is_branded boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211045234_VideoBrandedAndChannel') THEN
+    INSERT INTO public.__ef_migrations_history (migration_id, product_version)
+    VALUES ('20261211045234_VideoBrandedAndChannel', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211055528_WeeklyScoresAndHotSounds') THEN
+    ALTER TABLE analytics.weekly_hot_sound ADD is_new boolean NOT NULL DEFAULT FALSE;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211055528_WeeklyScoresAndHotSounds') THEN
+    ALTER TABLE analytics.weekly_hot_sound ADD video_plays bigint NOT NULL DEFAULT 0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211055528_WeeklyScoresAndHotSounds') THEN
+    CREATE TABLE analytics.video_score_weekly (
+        week date NOT NULL,
+        video_id text NOT NULL,
+        observed_at timestamp with time zone NOT NULL,
+        plays bigint NOT NULL,
+        likes bigint NOT NULL,
+        comments bigint NOT NULL,
+        shares bigint NOT NULL,
+        saves bigint NOT NULL,
+        age_hours double precision NOT NULL,
+        velocity double precision NOT NULL,
+        velocity_from_delta boolean NOT NULL,
+        engagement double precision NOT NULL,
+        score double precision NOT NULL,
+        eligible boolean NOT NULL,
+        rank integer,
+        computed_at timestamp with time zone NOT NULL,
+        CONSTRAINT pk_video_score_weekly PRIMARY KEY (week, video_id),
+        CONSTRAINT fk_video_score_weekly_video_video_id FOREIGN KEY (video_id) REFERENCES core.video (video_id) ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211055528_WeeklyScoresAndHotSounds') THEN
+    CREATE INDEX ix_video_score_weekly_video_id ON analytics.video_score_weekly (video_id);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211055528_WeeklyScoresAndHotSounds') THEN
+    CREATE INDEX ix_video_score_weekly_week_rank ON analytics.video_score_weekly (week, rank);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211055528_WeeklyScoresAndHotSounds') THEN
+    insert into core.sound (music_id, title, author_name, duration_s, is_original, first_seen, last_seen)
+    select distinct on (p.payload_json->>'musicId')
+           p.payload_json->>'musicId',
+           nullif(p.payload_json->>'musicTitle', ''),
+           nullif(p.payload_json->>'musicAuthor', ''),
+           case when jsonb_typeof(p.payload_json->'musicDuration') = 'number'
+                then (p.payload_json->>'musicDuration')::numeric::int end,
+           case when jsonb_typeof(p.payload_json->'musicOriginal') = 'boolean'
+                then (p.payload_json->>'musicOriginal')::boolean end,
+           min(p.observed_at) over (partition by p.payload_json->>'musicId'),
+           max(p.observed_at) over (partition by p.payload_json->>'musicId')
+    from raw.vendor_payload p
+    where p.source = 'nextgensda'
+      and p.payload_json->>'dataType' = 'video'
+      and coalesce(p.payload_json->>'musicId', '') <> ''
+    order by p.payload_json->>'musicId', p.observed_at desc
+    on conflict (music_id) do nothing;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211055528_WeeklyScoresAndHotSounds') THEN
+    INSERT INTO public.__ef_migrations_history (migration_id, product_version)
+    VALUES ('20261211055528_WeeklyScoresAndHotSounds', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211063045_BrowserFriendlyCovers') THEN
+    update core.video v
+    set cover_url = latest.dynamic
+    from (
+        select distinct on (p.payload_json->>'id')
+               p.payload_json->>'id' as video_id,
+               p.payload_json->>'videoDynamicCover' as dynamic
+        from raw.vendor_payload p
+        where p.source = 'nextgensda'
+          and coalesce(p.payload_json->>'videoDynamicCover', '') <> ''
+        order by p.payload_json->>'id', p.observed_at desc
+    ) latest
+    where latest.video_id = v.video_id
+      and v.cover_url ilike '%.heic%';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211063045_BrowserFriendlyCovers') THEN
+    delete from core.media_asset where kind = 'Cover';
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211063045_BrowserFriendlyCovers') THEN
+    update core.video set cover_key = null where cover_key is not null;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211063045_BrowserFriendlyCovers') THEN
+    update core.sound set cover_key = null where cover_key is not null;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211063045_BrowserFriendlyCovers') THEN
+    INSERT INTO public.__ef_migrations_history (migration_id, product_version)
+    VALUES ('20261211063045_BrowserFriendlyCovers', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211073001_MediaAnalysisFoundation') THEN
+    ALTER TABLE core.video ADD play_url text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211073001_MediaAnalysisFoundation') THEN
+    CREATE TABLE analytics.video_label (
+        video_id text NOT NULL,
+        hook_type_primary text,
+        format text,
+        note text,
+        labeled_at timestamp with time zone NOT NULL,
+        CONSTRAINT pk_video_label PRIMARY KEY (video_id),
+        CONSTRAINT fk_video_label_video_video_id FOREIGN KEY (video_id) REFERENCES core.video (video_id) ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211073001_MediaAnalysisFoundation') THEN
+    CREATE TABLE analytics.video_media_feature (
+        video_id text NOT NULL,
+        duration_s double precision,
+        cut_count integer NOT NULL,
+        cuts_per_sec double precision,
+        pacing text,
+        has_audio boolean NOT NULL,
+        transcript text,
+        transcript03s text,
+        speech_ratio double precision,
+        frame_keys text[] NOT NULL,
+        extractor_version text NOT NULL,
+        extracted_at timestamp with time zone NOT NULL,
+        CONSTRAINT pk_video_media_feature PRIMARY KEY (video_id),
+        CONSTRAINT fk_video_media_feature_video_video_id FOREIGN KEY (video_id) REFERENCES core.video (video_id) ON DELETE CASCADE
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211073001_MediaAnalysisFoundation') THEN
+    CREATE INDEX ix_video_media_feature_pacing ON analytics.video_media_feature (pacing);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211073001_MediaAnalysisFoundation') THEN
+    update core.video v
+    set play_url = latest.url
+    from (
+        select distinct on (p.payload_json->>'id')
+               p.payload_json->>'id' as video_id,
+               coalesce(nullif(p.payload_json->>'videoPlayUrl', ''), nullif(p.payload_json->>'videoDownloadUrl', '')) as url
+        from raw.vendor_payload p
+        where p.source = 'nextgensda'
+          and coalesce(p.payload_json->>'videoPlayUrl', p.payload_json->>'videoDownloadUrl', '') <> ''
+        order by p.payload_json->>'id', p.observed_at desc
+    ) latest
+    where latest.video_id = v.video_id;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211073001_MediaAnalysisFoundation') THEN
+    INSERT INTO public.__ef_migrations_history (migration_id, product_version)
+    VALUES ('20261211073001_MediaAnalysisFoundation', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211093455_DictionaryAndLlmLedger') THEN
+    ALTER TABLE analytics.style_dictionary_entry ADD example_key text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211093455_DictionaryAndLlmLedger') THEN
+    ALTER TABLE analytics.style_dictionary_entry ADD video_count integer NOT NULL DEFAULT 0;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211093455_DictionaryAndLlmLedger') THEN
+    ALTER TABLE analytics.style_dictionary_entry ADD written_by text;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211093455_DictionaryAndLlmLedger') THEN
+    CREATE TABLE raw.llm_call (
+        id bigint GENERATED BY DEFAULT AS IDENTITY,
+        at timestamp with time zone NOT NULL,
+        purpose text NOT NULL,
+        provider text NOT NULL,
+        model text NOT NULL,
+        ref text,
+        input_tokens bigint NOT NULL,
+        output_tokens bigint NOT NULL,
+        cache_write_tokens bigint NOT NULL,
+        cache_read_tokens bigint NOT NULL,
+        cost_usd numeric(12,6) NOT NULL,
+        ok boolean NOT NULL,
+        error text,
+        CONSTRAINT pk_llm_call PRIMARY KEY (id)
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211093455_DictionaryAndLlmLedger') THEN
+    CREATE INDEX ix_llm_call_at ON raw.llm_call (at);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211093455_DictionaryAndLlmLedger') THEN
+    CREATE INDEX ix_llm_call_purpose_at ON raw.llm_call (purpose, at);
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM public.__ef_migrations_history WHERE "migration_id" = '20261211093455_DictionaryAndLlmLedger') THEN
+    INSERT INTO public.__ef_migrations_history (migration_id, product_version)
+    VALUES ('20261211093455_DictionaryAndLlmLedger', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

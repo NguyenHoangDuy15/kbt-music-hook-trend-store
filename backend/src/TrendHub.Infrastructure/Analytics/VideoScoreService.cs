@@ -3,6 +3,9 @@ using Microsoft.Extensions.Logging;
 using TrendHub.Application.Analytics;
 using TrendHub.Infrastructure.Persistence;
 
+// Đọc: core.video_snapshot, core.video. Ghi: analytics.video_score_weekly.
+// Gọi từ: ScoreJob (sau VideoCollectJob hằng tuần), POST /api/analytics/recompute.
+// Kết quả là đầu vào của: nhạc hot, snowball, tải MP4 top 10%, ví dụ từ điển, GET /api/videos.
 namespace TrendHub.Infrastructure.Analytics;
 
 public sealed record VideoScoreSummary(DateOnly Week, int Videos, int Ranked, int WithDelta);

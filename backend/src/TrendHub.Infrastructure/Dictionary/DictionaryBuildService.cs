@@ -11,6 +11,9 @@ using TrendHub.Domain.Analytics;
 using TrendHub.Infrastructure.Analysis;
 using TrendHub.Infrastructure.Persistence;
 
+// Bước 8: dựng từ điển style + bản đồ hook. Đọc analytics.video_analysis (+ điểm, media feature, core.sound, nhạc hot);
+// ghi analytics.style_dictionary_entry, hook_embedding, hook_cluster, hook_cluster_member.
+// Gọi từ: DictionaryJob (cuối chuỗi hằng tuần, POST /api/dictionary/build); PlanAsync phục vụ GET /api/dictionary/status.
 namespace TrendHub.Infrastructure.Dictionary;
 
 public sealed record DictionaryBuildSummary(
@@ -41,12 +44,15 @@ public sealed class DictionaryBuildService(
     /// <summary>Nhãn của "cụm" gom các câu hook lạc loài (HDBSCAN trả -1).</summary>
     public const string NoiseLabel = "_noise";
 
+    /// <summary>1 video đã phân tích + số liệu cần để xếp hạng ví dụ và chọn nhạc.</summary>
     private sealed record Member(VideoAnalysis A, string? Caption, string? MusicId, long Plays, double? Score, Pacing? Pacing);
 
+    /// <summary>Kế hoạch cho 1 mục: dữ liệu gửi AI, ví dụ hiển thị, nhạc gợi ý, dấu vân tay và có cần AI viết lại không.</summary>
     private sealed record Planned(
         EntryBrief Brief, string[] ShowIds, string[] MusicIds, double? Trend, string Key,
         StyleDictionaryEntry? Existing, string? CommonTemplate, bool NeedWriting);
 
+    /// <summary>Chỉ TÍNH (không ghi gì, không gọi AI): dùng cho nút "Dựng lại từ điển" hiện ước tính tiền trước khi bấm.</summary>
     public async Task<DictionaryPlan> PlanAsync(bool rewrite, CancellationToken ct)
     {
         var members = await LoadMembersAsync(ct);
@@ -56,6 +62,7 @@ public sealed class DictionaryBuildService(
             writer.Name, writer.Model, writer.IsReady, writer.NotReadyReason);
     }
 
+    /// <summary>Dựng thật. rewrite = true → bắt AI viết lại mọi mục (kể cả mục không đổi ví dụ).</summary>
     public async Task<DictionaryBuildSummary> RunAsync(bool rewrite, CancellationToken ct)
     {
         var members = await LoadMembersAsync(ct);
@@ -63,6 +70,7 @@ public sealed class DictionaryBuildService(
         if (!writer.IsReady)
             notes.Add($"Chưa gắn AI viết từ điển (Dictionary:Writer = \"{writer.Name}\"{(writer.NotReadyReason is { } why ? ", " + why : "")}) → dùng định nghĩa có sẵn của bộ nhãn.");
 
+        // Gom cụm lỗi (Python/uv thiếu, model chưa tải...) KHÔNG làm hỏng từ điển: bản đồ giữ kết quả cũ
         int clusters = 0, points = 0;
         try
         {
@@ -84,6 +92,7 @@ public sealed class DictionaryBuildService(
 
         foreach (var p in plan)
         {
+            // Phần số liệu (ví dụ, nhạc, điểm) luôn cập nhật; phần chữ chỉ đổi khi AI viết mới
             var b = p.Brief;
             var entry = p.Existing;
             if (entry is null)
@@ -95,7 +104,7 @@ public sealed class DictionaryBuildService(
             entry.TrendScore = p.Trend;
             entry.UpdatedAt = now;
 
-            if (!p.NeedWriting) reused++;
+            if (!p.NeedWriting) reused++;   // bộ ví dụ y như lần trước → giữ chữ cũ, không tốn tiền
             else if (writer.IsReady)
             {
                 try
@@ -144,6 +153,7 @@ public sealed class DictionaryBuildService(
         return summary;
     }
 
+    /// <summary>Không có AI: lấy tên + định nghĩa trong bộ nhãn, câu mẫu phổ biến nhất. ExampleKey = null để lần có AI sẽ viết.</summary>
     private static void ApplyFallback(StyleDictionaryEntry entry, Planned p)
     {
         entry.Name = p.Brief.LabelVi;
@@ -159,6 +169,7 @@ public sealed class DictionaryBuildService(
     {
         var version = HookTaxonomy.PromptVersion;
         var rows = await db.VideoAnalyses.AsNoTracking().Where(a => a.PromptVersion == version).ToListAsync(ct);
+        // 1 video có thể có cả kết quả Full và Metadata → lấy Full, rồi lấy lần mới nhất
         var latest = rows.GroupBy(a => a.VideoId)
             .Select(g => g.OrderByDescending(a => a.Depth == AnalysisDepth.Full).ThenByDescending(a => a.AnalyzedAt).First())
             .ToList();
@@ -166,6 +177,7 @@ public sealed class DictionaryBuildService(
 
         var videos = await db.Videos.AsNoTracking().Where(v => ids.Contains(v.VideoId))
             .Select(v => new { v.VideoId, v.Caption, v.MusicId }).ToDictionaryAsync(v => v.VideoId, ct);
+        // Video xuất hiện nhiều tuần → lấy điểm/lượt xem cao nhất từng đạt
         var scores = await db.VideoScores.AsNoTracking().Where(s => ids.Contains(s.VideoId))
             .GroupBy(s => s.VideoId)
             .Select(g => new { VideoId = g.Key, Score = g.Max(s => s.Score), Plays = g.Max(s => s.Plays) })
@@ -181,6 +193,7 @@ public sealed class DictionaryBuildService(
         }).ToList();
     }
 
+    /// <summary>Chia video thành mục (Groups), chọn ví dụ + nhạc + điểm cho từng mục, so dấu vân tay để biết mục nào cần AI viết.</summary>
     private async Task<List<Planned>> PlanEntriesAsync(List<Member> members, bool rewrite, CancellationToken ct)
     {
         var o = options.Value;
@@ -200,13 +213,15 @@ public sealed class DictionaryBuildService(
         var plan = new List<Planned>();
         foreach (var (kind, label, vi, definition, group) in Groups(members))
         {
-            if (group.Count < o.MinExamples) continue;
+            if (group.Count < o.MinExamples) continue;   // quá ít video → chưa đủ để gọi là "một kiểu"
             var slug = $"{kind.ToString().ToLowerInvariant()}-{label.Replace('_', '-')}";
+            // Ví dụ tốt nhất = điểm tuần cao nhất, bằng điểm thì nhiều view hơn
             var ranked = group.OrderByDescending(m => m.Score ?? double.MinValue).ThenByDescending(m => m.Plays).ToList();
             var examples = ranked.Take(o.ExamplesPerEntry).Select(m => new EntryExample(
                 m.A.VideoId, m.A.HookText, m.A.HookTemplate, m.A.OnScreenText, m.Caption,
                 m.A.HookTypePrimary, m.A.Format, m.Pacing?.ToString().ToLowerInvariant(), m.A.Emotion, m.Plays)).ToList();
 
+            // Nhạc gợi ý: bài đang hot tuần này > có quyền thương mại > được nhiều video trong mục dùng
             var music = group.Where(m => m.MusicId is not null && sounds.ContainsKey(m.MusicId))
                 .GroupBy(m => m.MusicId!)
                 .OrderByDescending(g => hot.Contains(g.Key))
@@ -216,11 +231,13 @@ public sealed class DictionaryBuildService(
 
             var scored = group.Where(m => m.Score is not null).ToList();
             double? trend = scored.Count == 0 ? null : Math.Round(scored.Average(m => m.Score!.Value), 3);
+            // Câu mẫu dự phòng (khi chưa có AI): khuôn câu hook xuất hiện nhiều nhất trong mục
             var commonTemplate = kind == StyleEntryKind.Hook
                 ? group.Select(m => m.A.HookTemplate).Where(t => !string.IsNullOrWhiteSpace(t))
                     .GroupBy(t => t!).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault()
                 : null;
 
+            // Dấu vân tay = phiên bản prompt + model + slug + danh sách video ví dụ. Không đổi → không gọi AI lại
             var key = Fingerprint($"{DictionaryPrompt.Version}|{writer.Model}|{slug}|{string.Join(',', examples.Select(e => e.VideoId))}");
             var old = existing.GetValueOrDefault(slug);
             var need = rewrite || old is null || old.WrittenBy is null || old.ExampleKey != key;
@@ -231,6 +248,7 @@ public sealed class DictionaryBuildService(
         return plan.OrderBy(p => p.Brief.Kind).ThenByDescending(p => p.Brief.VideoCount).ToList();
     }
 
+    /// <summary>3 cách chia mục: theo kiểu hook chính, theo format, theo nhịp (pacing). Nhãn "other" bị bỏ.</summary>
     private IEnumerable<(StyleEntryKind Kind, string Label, string Vi, string Definition, List<Member> Group)> Groups(List<Member> members)
     {
         foreach (var g in members.Where(m => m.A.HookTypePrimary is { } h && h != HookTaxonomy.Other).GroupBy(m => m.A.HookTypePrimary!))
@@ -258,15 +276,17 @@ public sealed class DictionaryBuildService(
     private async Task<(int Clusters, int Points)> ClusterAsync(List<Member> members, CancellationToken ct)
     {
         var o = options.Value;
+        // Văn bản đem nhúng = câu hook + khuôn câu (khuôn giúp gom các câu cùng cấu trúc dù khác chủ đề)
         var items = members.Where(m => !string.IsNullOrWhiteSpace(m.A.HookText))
             .Select(m => (m.A.VideoId, Text: string.Join(" | ", new[] { m.A.HookText, m.A.HookTemplate }.Where(t => !string.IsNullOrWhiteSpace(t)))))
             .ToList();
-        if (items.Count < o.MinClusterSize) return (0, 0);
+        if (items.Count < o.MinClusterSize) return (0, 0);   // quá ít câu → HDBSCAN không gom được gì có nghĩa
 
         var r = await clusterer.ClusterAsync(items, ct);
         var byId = members.ToDictionary(m => m.A.VideoId);
 
         var ids = r.Points.Select(p => p.VideoId).ToList();
+        // Thay vector cũ của chính các video này (cùng model) bằng vector mới
         await db.HookEmbeddings.Where(e => e.Model == r.Model && ids.Contains(e.VideoId)).ExecuteDeleteAsync(ct);
         db.HookEmbeddings.AddRange(r.Points.Select(p => new HookEmbedding { VideoId = p.VideoId, Model = r.Model, Embedding = new Vector(p.Embedding) }));
 
@@ -282,6 +302,7 @@ public sealed class DictionaryBuildService(
             db.HookClusters.Add(new HookCluster
             {
                 Week = week,
+                // Tên cụm = kiểu hook gặp nhiều nhất trong cụm; câu mô tả = câu của medoid (điểm "giữa" cụm nhất)
                 Label = g.Key < 0 ? NoiseLabel
                     : ms.Select(m => m.A.HookTypePrimary).OfType<string>().GroupBy(h => h)
                         .OrderByDescending(x => x.Count()).Select(x => x.Key).FirstOrDefault(),
@@ -304,12 +325,14 @@ public sealed class DictionaryBuildService(
                               || title.StartsWith("son original", StringComparison.OrdinalIgnoreCase)
                               || title.StartsWith("Originalton", StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Thứ 2 của tuần (UTC) — chỉ dùng khi chưa có tuần chấm điểm nào.</summary>
     private static DateOnly Monday(DateTimeOffset now)
     {
         var d = DateOnly.FromDateTime(now.UtcDateTime);
         return d.AddDays(-(((int)d.DayOfWeek + 6) % 7));
     }
 
+    /// <summary>SHA-256 rút gọn 16 ký tự hex: đủ để phân biệt bộ ví dụ, ngắn để lưu.</summary>
     private static string Fingerprint(string s) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(s)))[..16];
 }

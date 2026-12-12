@@ -7,6 +7,11 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { fmtInt, timeAgo } from '@/lib/format'
 
+/**
+ * Trang "/dictionary" Từ điển style: các mục theo tab Hook / Format / Nhịp, mỗi mục 1 EntryCard.
+ * Dữ liệu: useDictionary → GET /api/dictionary; useDictionaryStatus → GET /api/dictionary/status (số mục, ước tính tiền).
+ * Tải file: GET /api/dictionary/export?format=md|json. Nút dựng lại: POST /api/dictionary/build (Claude Sonnet, tốn tiền).
+ */
 export const Route = createFileRoute('/dictionary/')({ component: DictionaryPage })
 
 const KINDS = [

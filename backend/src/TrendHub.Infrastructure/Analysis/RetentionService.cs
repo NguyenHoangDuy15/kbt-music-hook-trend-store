@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using TrendHub.Application.Media;
 using TrendHub.Infrastructure.Persistence;
 
+// Dọn file nặng hết hạn. Đọc/xóa: core.media_asset + file trên S3. Gọi từ: RetentionJob (mỗi ngày 03:30 giờ New York).
 namespace TrendHub.Infrastructure.Analysis;
 
 public sealed record RetentionSummary(int Deleted, long Bytes, int Failed);

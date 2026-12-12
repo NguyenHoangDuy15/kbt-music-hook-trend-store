@@ -9,6 +9,9 @@ using TrendHub.Domain;
 using TrendHub.Domain.Core;
 using TrendHub.Infrastructure.Persistence;
 
+// Bước 7a (miễn phí): tải MP4 top video về S3.
+// Đọc: analytics.video_score_weekly (hạng tuần mới nhất), core.video.play_url. Ghi: S3 videos/..., core.media_asset (kind Mp4).
+// Gọi từ: MediaDownloadJob (đầu chuỗi phân tích: hằng tuần sau ScoreJob, hoặc POST /api/analysis/run).
 namespace TrendHub.Infrastructure.Analysis;
 
 public sealed record MediaDownloadSummary(DateOnly? Week, int Candidates, int Downloaded, int Failed, int NotVideo, long Bytes);
@@ -46,6 +49,7 @@ public sealed class MediaDownloadService(
         var saved = new ConcurrentBag<Saved>();
         int failed = 0, notVideo = 0;
         var client = http.CreateClient(HttpClientName);
+        // Gom file theo năm/tuần ISO → dễ xem và dễ xóa tay cả tuần trong S3
         var folder = $"videos/{week.Value.Year}/{ISOWeek.GetWeekOfYear(week.Value.ToDateTime(TimeOnly.MinValue)):00}";
 
         await Parallel.ForEachAsync(items, new ParallelOptions { MaxDegreeOfParallelism = o.DownloadParallelism, CancellationToken = ct },

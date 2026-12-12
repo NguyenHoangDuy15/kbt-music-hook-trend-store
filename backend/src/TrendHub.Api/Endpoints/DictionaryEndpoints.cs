@@ -8,6 +8,9 @@ using TrendHub.Infrastructure.Dictionary;
 using TrendHub.Infrastructure.Jobs;
 using TrendHub.Infrastructure.Persistence;
 
+// Endpoint: GET /api/dictionary, /status, /export, /{slug}; POST /api/dictionary/build; GET /api/hooks/map.
+// Đọc: analytics.style_dictionary_entry, hook_cluster(+member), video_analysis, video_score_weekly, weekly_hot_sound, core.video/sound.
+// Ghi: không trực tiếp — POST /build đẩy DictionaryJob cho Worker. Web: routes/dictionary/index.tsx, dictionary/map.tsx.
 namespace TrendHub.Api.Endpoints;
 
 /// <summary>
@@ -40,6 +43,7 @@ public static class DictionaryEndpoints
             var entries = await db.StyleDictionaryEntries.AsNoTracking()
                 .Select(e => new { e.UpdatedAt, Examples = e.ExampleVideoIds.Length }).ToListAsync(ct);
             var week = await db.HookClusters.MaxAsync(c => (DateOnly?)c.Week, ct);
+            // Số điểm trên bản đồ của tuần mới nhất có cụm
             var points = week is null ? 0 : await db.HookClusterMembers.CountAsync(m => db.HookClusters.Any(c => c.Id == m.ClusterId && c.Week == week), ct);
             return new DictionaryStatus(entries.Count, entries.Count(e => e.Examples >= 3),
                 entries.Count == 0 ? null : entries.Max(e => e.UpdatedAt), points, week, await service.PlanAsync(false, ct));
@@ -49,6 +53,7 @@ public static class DictionaryEndpoints
         // Tốn tiền chỉ ở phần AI viết chữ, và chỉ cho mục có bộ ví dụ mới (rewrite = true: viết lại hết).
         g.MapPost("/build", async (bool? rewrite, DictionaryBuildService service, IBackgroundJobClient jobs, CancellationToken ct) =>
         {
+            // Tính ước tính NGAY để trả về cho web hiện "sẽ viết N mục, ~$X"; việc thật chạy trong Worker
             var plan = await service.PlanAsync(rewrite ?? false, ct);
             var id = jobs.Enqueue<DictionaryJob>(j => j.RunAsync(rewrite ?? false, CancellationToken.None));
             return Results.Accepted($"/api/jobs/{id}", new DictionaryBuildEnqueued(id, plan.NeedWriting, plan.EstimateUsd));
@@ -77,6 +82,7 @@ public static class DictionaryEndpoints
             var week = await db.HookClusters.MaxAsync(c => (DateOnly?)c.Week, ct);
             if (week is null) return new HookMap(null, [], []);
             var clusters = await db.HookClusters.AsNoTracking().Where(c => c.Week == week).Include(c => c.Members).ToListAsync(ct);
+            // Kèm câu hook + kiểu hook + lượt xem cho tooltip khi rê chuột lên từng chấm
             var ids = clusters.SelectMany(c => c.Members.Select(m => m.VideoId)).ToList();
             var info = await AnalysisInfoAsync(db, ids, ct);
             return new HookMap(week,
@@ -95,6 +101,7 @@ public static class DictionaryEndpoints
 
     private sealed record Info(string? HookText, string? HookType, string? Format, long Plays);
 
+    /// <summary>Câu hook, kiểu hook, format (bản phân tích sâu nếu có) + lượt xem cao nhất, cho danh sách video.</summary>
     private static async Task<Dictionary<string, Info>> AnalysisInfoAsync(TrendHubDbContext db, List<string> ids, CancellationToken ct)
     {
         var version = HookTaxonomy.PromptVersion;
@@ -109,6 +116,7 @@ public static class DictionaryEndpoints
         });
     }
 
+    /// <summary>Đọc mục từ điển (lọc theo kind hoặc slug) rồi nối thêm thông tin video ví dụ + nhạc gợi ý để web/Markdown hiển thị.</summary>
     private static async Task<List<DictionaryEntryDto>> LoadAsync(TrendHubDbContext db, string? kind, string? slug, CancellationToken ct)
     {
         var q = db.StyleDictionaryEntries.AsNoTracking();
@@ -126,6 +134,7 @@ public static class DictionaryEndpoints
         var hotWeek = await db.WeeklyHotSounds.MaxAsync(h => (DateOnly?)h.Week, ct);
         var hot = hotWeek is null ? [] : (await db.WeeklyHotSounds.Where(h => h.Week == hotWeek && musicIds.Contains(h.MusicId))
             .Select(h => h.MusicId).ToListAsync(ct)).ToHashSet();
+        // Tổng số video đã phân tích → tính "mục này chiếm bao nhiêu % kho"
         var total = await db.VideoAnalyses.Where(a => a.PromptVersion == HookTaxonomy.PromptVersion).Select(a => a.VideoId).Distinct().CountAsync(ct);
 
         return entries
@@ -146,6 +155,7 @@ public static class DictionaryEndpoints
             .ToList();
     }
 
+    /// <summary>Xuất từ điển thành file Markdown dễ đọc (gửi qua chat/email cho người làm video).</summary>
     private static string ToMarkdown(List<DictionaryEntryDto> entries)
     {
         var inv = CultureInfo.InvariantCulture;
@@ -187,6 +197,7 @@ public static class DictionaryEndpoints
         return sb.ToString();
     }
 
+    /// <summary>Rút gọn câu hook làm chữ của link Markdown (bỏ xuống dòng, đổi [] để không vỡ cú pháp link).</summary>
     private static string Clip(string s)
     {
         s = s.ReplaceLineEndings(" ").Replace("[", "(").Replace("]", ")").Trim();

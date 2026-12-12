@@ -3,6 +3,7 @@ using TrendHub.Domain;
 
 namespace TrendHub.Tests.Ingestion;
 
+/// <summary>Hàm thuần BrandedContent: nhận ra video hợp tác thương hiệu (#ad, #...partner, Promoted Music) để loại khỏi xếp hạng.</summary>
 public sealed class BrandedContentTests
 {
     [Theory]
@@ -25,6 +26,7 @@ public sealed class BrandedContentTests
     public void Flags_promoted_music_title() => Assert.True(BrandedContent.Detect([], "Promoted Music"));
 }
 
+/// <summary>Đọc file CSV seed nhập tay (POST /api/seeds/import): bỏ dòng trống/comment, báo lỗi theo số dòng.</summary>
 public sealed class SeedCsvTests
 {
     [Fact]

@@ -5,6 +5,8 @@ using Amazon.S3.Model;
 using Microsoft.Extensions.Options;
 using TrendHub.Application.Media;
 
+// Phích cắm IMediaStore. Mọi file của hệ thống (ảnh bìa, MP4, khung hình) đi qua đây.
+// Đổi nơi lưu (RustFS → Cloudflare R2 → AWS S3) chỉ cần đổi S3:ServiceUrl + khóa, không sửa code.
 namespace TrendHub.Infrastructure.Media;
 
 /// <summary>Cấu hình S3. Khóa nằm trong user-secrets (S3:AccessKey, S3:SecretKey), KHÔNG để trong appsettings.</summary>
@@ -51,6 +53,7 @@ public sealed class S3MediaStore : IMediaStore, IDisposable
         }, ct);
     }
 
+    /// <summary>Trả luồng đọc file (người gọi phải Dispose); không có file → null thay vì ném lỗi.</summary>
     public async Task<StoredFile?> GetAsync(string key, CancellationToken ct)
     {
         try

@@ -10,8 +10,14 @@ import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { fmtInt, fmtPct, fmtUsd, fmtWeek, timeAgo } from '@/lib/format'
 
+/**
+ * Trang "/" Tổng quan: thẻ số kho, chi phí Apify + Claude tháng này, số video mỗi tuần, tỉ lệ ảnh/quảng cáo,
+ * seed đang dùng, lần chạy gần nhất mỗi actor.
+ * Dữ liệu: useOverview → GET /api/stats/overview; ClaudeSpendLine → GET /api/llm/usage.
+ */
 export const Route = createFileRoute('/')({ component: OverviewPage })
 
+// Tên tiếng Việt cho nguồn seed (enum SeedSource ở backend)
 const SEED_LABEL: Record<string, string> = {
   CreativeCenter: 'Hashtag trend',
   HotSound: 'Nhạc hot',
@@ -77,6 +83,7 @@ function OverviewPage() {
 
 /** Thanh chi phí: đã tiêu / $5 của gói Free, vạch đứng = trần an toàn BudgetGuard. */
 function SpendMeter({ spend }: { spend: S['SpendInfo'] }) {
+  // Cả thanh = $5 của gói; vạch = trần an toàn (Budget:Apify:MonthlyUsd); quá 80% trần thì đổi màu cảnh báo
   const pct = Math.min(100, (spend.monthUsd / spend.planUsd) * 100)
   const capPct = Math.min(100, (spend.capUsd / spend.planUsd) * 100)
   const warn = spend.monthUsd >= spend.capUsd * 0.8
@@ -139,6 +146,7 @@ function Ratio({ label, value }: { label: string; value: number }) {
   )
 }
 
+/** Lần chạy gần nhất của mỗi actor; actor id "user~tên" chỉ hiện phần tên. */
 function LastRuns({ runs }: { runs: S['LastRun'][] }) {
   return (
     <Table>

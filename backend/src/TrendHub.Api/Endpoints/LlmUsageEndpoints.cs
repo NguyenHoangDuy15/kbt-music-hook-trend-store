@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using TrendHub.Infrastructure.Persistence;
 
+// Endpoint: GET /api/llm/usage?recent=N. Đọc: raw.llm_call (do ClaudeJsonCaller ghi). Không ghi gì.
+// Web: components/llm-usage.tsx (ClaudeSpendLine trên Tổng quan, ClaudeUsageSection trên /runs).
 namespace TrendHub.Api.Endpoints;
 
 /// <summary>
@@ -22,8 +24,9 @@ public static class LlmUsageEndpoints
         {
             var now = clock.GetUtcNow();
             var monthStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
-            var since = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero).AddDays(-29);
+            var since = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero).AddDays(-29);   // 30 ngày gần nhất, tính cả hôm nay
 
+            // 1 câu SQL GROUP BY (năm, tháng, mục đích, model) → mọi tổng khác (từ trước tới nay, tháng này) cộng từ đây trong C#
             var groups = await db.LlmCalls.AsNoTracking()
                 .GroupBy(c => new { c.At.Year, c.At.Month, c.Purpose, c.Model })
                 .Select(g => new

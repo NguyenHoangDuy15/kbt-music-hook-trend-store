@@ -2,6 +2,10 @@ using Npgsql;
 
 namespace TrendHub.Api.Endpoints;
 
+/// <summary>
+/// GET /health: kiểm tra sống (không cần khóa API). Docker healthcheck và người vận hành gọi để biết
+/// Api chạy, kết nối được DB, đúng user (trendhub_app), có extension vector + pg_trgm.
+/// </summary>
 public static class HealthEndpoints
 {
     public record HealthResponse(string Status, string Database, string User, string ServerVersion, string[] Extensions);

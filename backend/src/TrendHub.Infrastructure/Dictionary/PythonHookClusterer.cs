@@ -5,6 +5,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TrendHub.Application.Dictionary;
 
+// Phích cắm IHookClusterer (Bước 8): cầu nối .NET ↔ Python. Gọi bởi DictionaryBuildService.ClusterAsync.
+// Không đọc/ghi DB; kết quả (vector, tọa độ UMAP, số cụm) được DictionaryBuildService lưu vào analytics.hook_*.
 namespace TrendHub.Infrastructure.Dictionary;
 
 /// <summary>
@@ -17,6 +19,7 @@ public sealed class PythonHookClusterer(IOptions<DictionaryOptions> options, ILo
 {
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
+    // Khuôn JSON trao đổi với cluster.py (snake_case: min_cluster_size, ...). Phải khớp với phần đọc/ghi trong cluster.py.
     private sealed record Request(IEnumerable<Item> Items, string Model, int MinClusterSize, int Seed);
     private sealed record Item(string Id, string Text);
     private sealed record Response(string Model, List<Point> Points, List<Cluster> Clusters);
@@ -35,18 +38,20 @@ public sealed class PythonHookClusterer(IOptions<DictionaryOptions> options, ILo
             UseShellExecute = false,
             WorkingDirectory = dir,
         };
+        // = uv run --quiet --project analysis python analysis/cluster.py (ArgumentList tự xử lý dấu cách trong đường dẫn)
         foreach (var a in new[] { "run", "--quiet", "--project", dir, "python", Path.Combine(dir, "cluster.py") }) psi.ArgumentList.Add(a);
 
         using var p = Process.Start(psi) ?? throw new InvalidOperationException("Không chạy được uv.");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(o.ClusterTimeoutSeconds));
+        // Đọc stdout/stderr SONG SONG với việc ghi stdin: nếu chờ ghi xong mới đọc, bộ đệm ống đầy → 2 bên chờ nhau mãi
         var stdout = p.StandardOutput.ReadToEndAsync(timeout.Token);
         var stderr = p.StandardError.ReadToEndAsync(timeout.Token);
         try
         {
             await JsonSerializer.SerializeAsync(p.StandardInput.BaseStream,
-                new Request(items.Select(i => new Item(i.VideoId, i.Text)), o.EmbedModel, o.MinClusterSize, 42), Json, timeout.Token);
-            p.StandardInput.Close();
+                new Request(items.Select(i => new Item(i.VideoId, i.Text)), o.EmbedModel, o.MinClusterSize, 42), Json, timeout.Token);   // seed 42: UMAP ra cùng bản đồ mỗi lần chạy
+            p.StandardInput.Close();   // đóng stdin = báo Python "hết dữ liệu" → nó mới bắt đầu tính
             await p.WaitForExitAsync(timeout.Token);
         }
         catch (OperationCanceledException)

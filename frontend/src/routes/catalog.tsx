@@ -7,6 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { fmtDateTime, fmtInt, timeAgo } from '@/lib/format'
 
+/**
+ * Trang "/catalog" Kho có gì: mọi bảng trong raw/core/analytics, số dòng, cập nhật lần cuối, các cột + kiểu.
+ * Dữ liệu: useCatalog → GET /api/catalog (đọc thẳng catalog của Postgres → bảng mới tự hiện).
+ */
 export const Route = createFileRoute('/catalog')({ component: CatalogPage })
 
 // Metabase chạy trong Docker (docker-compose.yml): kéo-thả để tự hỏi dữ liệu bằng SQL / biểu đồ

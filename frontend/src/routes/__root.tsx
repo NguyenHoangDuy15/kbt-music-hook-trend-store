@@ -16,11 +16,17 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { fmtUsd } from '@/lib/format'
 
+/**
+ * Khung chung của MỌI trang: menu trái (màn hẹp: menu ngang), chi phí Apify tháng ở góc, khu tài khoản.
+ * <AuthGate> chặn toàn bộ app khi server bật khóa API mà trình duyệt chưa đăng nhập.
+ * <Outlet /> là chỗ trang con (routes/*.tsx) hiển thị. Dữ liệu: useOverview → GET /api/stats/overview.
+ */
 export const Route = createRootRoute({
   component: RootLayout,
   notFoundComponent: () => <Empty title="Không có trang này">Kiểm tra lại đường dẫn.</Empty>,
 })
 
+// Thứ tự menu = thứ tự người dùng hay đi: xem nhạc/video trước, công cụ vận hành sau
 const NAV = [
   { to: '/', label: 'Tổng quan', icon: LayoutDashboard },
   { to: '/sounds', label: 'Nhạc', icon: Music },

@@ -20,6 +20,9 @@ using TrendHub.Infrastructure.Analysis;
 using TrendHub.Application.Dictionary;
 using TrendHub.Infrastructure.Dictionary;
 
+// "Bảng nối dây" của toàn hệ thống: đăng ký mọi Options, HttpClient, nguồn dữ liệu (Apify), service, job, phích cắm AI.
+// Api và Worker đều gọi AddTrendHubIngestion → cùng 1 cách dựng service; khác nhau chỉ ở chỗ Worker có thêm Hangfire server.
+// Vòng đời: Scoped = mỗi job/request 1 bản (đi cùng DbContext); Singleton = dùng chung cả app (S3 client, Whisper, Claude client).
 namespace TrendHub.Infrastructure;
 
 public static class DependencyInjectionIngestion
@@ -46,6 +49,7 @@ public static class DependencyInjectionIngestion
                 r.Retry.DisableForUnsafeHttpMethods();
             });
 
+        // Bước 3–4: nguồn Apify (phích cắm cho ISoundChartSource / IVideoSource / ISeedSource) + dịch vụ nạp + job
         services.AddScoped<ISoundChartSource, KhadinakbarSoundSource>();
         services.AddScoped<IBudgetGuard, BudgetGuard>();
         services.AddScoped<SoundChartIngestionService>();
@@ -90,7 +94,7 @@ public static class DependencyInjectionIngestion
         services.AddScoped<MediaPrepareService>();
         // Sổ chi phí AI + lớp gọi Claude dùng chung (phân loại hook, viết từ điển). Không có key → IsReady = false, không gọi.
         services.Configure<ClaudeOptions>(config.GetSection(ClaudeOptions.Section));
-        services.AddSingleton<ILlmUsageLog, LlmUsageLog>();
+        services.AddSingleton<ILlmUsageLog, LlmUsageLog>();   // singleton nhưng tự mở scope DB riêng mỗi lần ghi
         services.AddSingleton<ClaudeJsonCaller>();
         services.AddHookAnalyzer(config);
         services.AddScoped<HookAnalyzeService>();

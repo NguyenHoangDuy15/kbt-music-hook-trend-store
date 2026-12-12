@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using TrendHub.Application.Analytics;
 using TrendHub.Infrastructure.Persistence;
 
+// Endpoint: GET /api/hashtags/top?week=&limit=. Đọc: analytics.video_score_weekly, core.video_hashtag, core.seed.
+// Web: routes/hashtags.tsx (bảng hashtag + nút "tìm video theo hashtag").
 namespace TrendHub.Api.Endpoints;
 
 /// <summary>Hashtag nổi bật trong kho theo tuần (tính trực tiếp, không cần bảng riêng).</summary>
@@ -29,13 +31,13 @@ public static class HashtagEndpoints
                                   Tag = g.Key, Videos = g.Count(), Top = g.Count(x => x.Rank <= topCut),
                                   Avg = g.Average(x => x.Score), Plays = g.Sum(x => x.Plays),
                               })
-                             .Where(x => x.Videos >= 2)
+                             .Where(x => x.Videos >= 2)   // tag chỉ 1 video thì chưa phải "xu hướng"
                              .OrderByDescending(x => x.Top).ThenByDescending(x => x.Videos)
                              .Take(Math.Clamp(limit ?? 50, 1, 500)).ToListAsync(ct);
             var seeds = await db.Seeds.Where(s => s.IsActive).Select(s => s.Value).ToListAsync(ct);
             var seedSet = seeds.ToHashSet();
             return new HashtagTop(w, rows
-                .Where(r => !Snowball.GenericTags.Contains(r.Tag))
+                .Where(r => !Snowball.GenericTags.Contains(r.Tag))   // bỏ tag chung chung (fyp, viral...) không nói lên chủ đề
                 .Select(r => new HashtagStat(r.Tag, r.Videos, r.Top, Math.Round(r.Avg, 3), r.Plays, seedSet.Contains(r.Tag)))
                 .ToArray());
         })

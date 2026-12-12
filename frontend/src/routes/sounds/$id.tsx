@@ -14,6 +14,10 @@ import { Button } from '@/components/ui/button'
 import { fmtCompact, fmtDateTime, fmtScore, fmtWeek } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
+/**
+ * Trang "/sounds/:id": chi tiết 1 bài nhạc. Thông tin bài + cờ thương mại, đường hạng trên Top 50 / Viral 50,
+ * các tuần lọt top 150, video dùng bài. Dữ liệu: useSound → GET /api/sounds/{id}.
+ */
 export const Route = createFileRoute('/sounds/$id')({ component: SoundPage })
 
 function SoundPage() {
@@ -98,6 +102,7 @@ function SoundPage() {
   )
 }
 
+/** Mỗi chart (Top50, Viral50) 1 đường hạng theo thời gian. */
 function RankChart({ points }: { points: S['ChartPoint'][] }) {
   const option = useMemo(() => {
     const charts = [...new Set(points.map((p) => p.chart))].sort()

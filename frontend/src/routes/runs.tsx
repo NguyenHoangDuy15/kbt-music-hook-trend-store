@@ -10,6 +10,10 @@ import { ErrorBox, Loading, PageHeader } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
 import { fmtDateTime, fmtInt, fmtUsd } from '@/lib/format'
 
+/**
+ * Trang "/runs" Lịch sử chạy: mọi lần gọi Apify (useRuns → GET /api/runs) với trạng thái, số item, tiền, lỗi;
+ * khối Phân tích video (AnalysisSection → /api/analysis/*) và sổ chi phí Claude (ClaudeUsageSection → GET /api/llm/usage).
+ */
 export const Route = createFileRoute('/runs')({ component: RunsPage })
 
 const TRIGGER: Record<string, string> = { Weekly: 'Hằng tuần', Manual: 'Nút bấm', Pilot: 'Chạy thử' }

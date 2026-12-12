@@ -15,6 +15,12 @@ import { fmtCompact, fmtDateTime, fmtInt, fmtPct, fmtScore, fmtWeek } from '@/li
 import { readVideoList, setLastVideo } from '@/lib/video-nav'
 import type { VideoListSearch } from './index'
 
+/**
+ * Trang "/videos/:id": chi tiết 1 video. Trình phát TikTok chính thức (không tải MP4 lên trình duyệt),
+ * số liệu, lượt xem theo thời gian, "tìm thấy nhờ đâu" (seed + kênh), điểm từng tuần, khối phân tích hook.
+ * Dữ liệu: useVideo → GET /api/videos/{id}. Khối HookPanel: khung hình GET /api/media/frames/{id}/{n},
+ * gắn nhãn PUT/DELETE /api/videos/{id}/label.
+ */
 export const Route = createFileRoute('/videos/$id')({ component: VideoPage })
 
 const CHANNEL: Record<string, string> = { Search: 'Tìm từ khóa', Hashtag: 'Hashtag', Sound: 'Nhạc', Feed: 'Feed For You' }
@@ -22,7 +28,7 @@ const CHANNEL: Record<string, string> = { Search: 'Tìm từ khóa', Hashtag: 'H
 function VideoPage() {
   const { id } = Route.useParams()
   const { data, error, isLoading, refetch } = useVideo(id)
-  useEffect(() => setLastVideo(id), [id])
+  useEffect(() => setLastVideo(id), [id])   // nhớ video vừa xem → về danh sách sẽ cuộn tới đúng dòng
   if (isLoading) return <><VideoNav id={id} /><Loading rows={10} /></>
   if (error || !data) return <><VideoNav id={id} /><ErrorBox error={error} onRetry={refetch} /></>
   const v = data.video
@@ -136,6 +142,7 @@ function NavButton({ id, label, children }: { id: string | undefined; label: str
   )
 }
 
+/** Đường lượt xem qua các lần snapshot (trục thời gian thật, không phải cách đều). */
 function PlaysChart({ snaps }: { snaps: S['SnapshotDto'][] }) {
   const option = useMemo(() => ({
     grid: { left: 56, right: 24, top: 16, bottom: 32 },

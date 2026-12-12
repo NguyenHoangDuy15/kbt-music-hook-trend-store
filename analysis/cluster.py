@@ -39,6 +39,7 @@ def log(msg: str) -> None:
 
 
 def embed(texts: list[str], model: str) -> np.ndarray:
+    """Câu → vector 384 số (đã chuẩn hóa). Model tải lần đầu vào TRENDHUB_EMBED_CACHE (server: volume /models)."""
     from fastembed import TextEmbedding
 
     cache = os.environ.get("TRENDHUB_EMBED_CACHE") or str(Path.home() / ".cache" / "trendhub" / "fastembed")
@@ -50,6 +51,7 @@ def embed(texts: list[str], model: str) -> np.ndarray:
 
 
 def reduce(vectors: np.ndarray, dims: int, seed: int) -> np.ndarray:
+    """Giảm 384 chiều xuống `dims` chiều (2 = để vẽ; nhiều hơn = để gom cụm) bằng UMAP, giữ hàng xóm gần nhau."""
     n = len(vectors)
     if n < 6:
         # Quá ít điểm cho UMAP → chiếu PCA (đủ để vẽ)
@@ -76,6 +78,7 @@ def reduce(vectors: np.ndarray, dims: int, seed: int) -> np.ndarray:
 
 
 def cluster(points: np.ndarray, min_size: int) -> np.ndarray:
+    """Gán số cụm cho từng điểm (-1 = nhiễu). Cụm phải có ít nhất min_size câu."""
     from sklearn.cluster import HDBSCAN
 
     if len(points) < min_size:
@@ -90,6 +93,7 @@ def medoid(ids: list[str], vectors: np.ndarray) -> str:
 
 
 def main() -> None:
+    """Đọc yêu cầu từ stdin → nhúng → UMAP 2D (vẽ) + UMAP nhiều chiều (gom) → HDBSCAN → in JSON ra stdout."""
     req = json.load(sys.stdin)
     items = [i for i in req.get("items", []) if (i.get("text") or "").strip()]
     model = req.get("model") or "BAAI/bge-small-en-v1.5"

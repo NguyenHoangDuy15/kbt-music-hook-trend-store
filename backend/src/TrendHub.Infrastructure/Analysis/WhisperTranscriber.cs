@@ -4,6 +4,8 @@ using TrendHub.Application.Analysis;
 using Whisper.net;
 using Whisper.net.Ggml;
 
+// Phích cắm ITranscriber (Bước 7a). Được MediaPrepareService gọi với file WAV 16 kHz mà FfmpegExtractor tách ra.
+// Đăng ký singleton trong DependencyInjection.Ingestion → model chỉ nạp 1 lần cho cả Worker.
 namespace TrendHub.Infrastructure.Analysis;
 
 /// <summary>
@@ -28,6 +30,7 @@ public sealed class WhisperTranscriber(IOptions<AnalysisOptions> options, ILogge
         return segments;
     }
 
+    /// <summary>Nạp model đúng 1 lần dù nhiều luồng gọi cùng lúc (khóa SemaphoreSlim + kiểm tra 2 lần).</summary>
     private async Task<WhisperFactory> GetFactoryAsync(CancellationToken ct)
     {
         if (_factory is not null) return _factory;

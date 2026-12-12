@@ -6,6 +6,8 @@ using TrendHub.Domain;
 using TrendHub.Infrastructure.Apify;
 using TrendHub.Infrastructure.Persistence;
 
+// Cài IBudgetGuard. Đọc: raw.ingest_run + Apify GET /v2/users/me/limits. Không ghi gì.
+// Gọi bởi: 3 service ingestion TRƯỚC khi gọi Apify, và các endpoint kiểm tra nút (GET /api/collect/check, /api/sounds/refresh).
 namespace TrendHub.Infrastructure.Budget;
 
 /// <summary>
@@ -34,16 +36,19 @@ public sealed class BudgetGuard(
             log.LogWarning("Không đọc được usage từ Apify ({Msg}) → dùng số liệu trong DB", ex.Message);
         }
 
+        // 2) Số trong DB: mọi run Apify từ đầu chu kỳ (run Skipped không tốn tiền → bỏ)
         var runs = db.IngestRuns.AsNoTracking()
             .Where(r => r.Source == "apify" && r.StartedAt >= monthStart && r.Status != IngestStatus.Skipped);
 
         var localMonth = await runs.SumAsync(r => (decimal?)r.CostUsd, ct) ?? 0m;
 
+        // 3) Riêng loại nút này (vd nút nhạc): đã tiêu bao nhiêu, lần cuối bấm lúc nào (để tính thời gian chờ)
         var trigger = TriggerOf(bucket);
         var bucketRuns = runs.Where(r => r.Actor == actor && r.Trigger == trigger);
         var bucketSpent = await bucketRuns.SumAsync(r => (decimal?)r.CostUsd, ct) ?? 0m;
         var lastRun = await bucketRuns.MaxAsync(r => (DateTimeOffset?)r.StartedAt, ct);
 
+        // Lấy số LỚN HƠN: an toàn khi 1 trong 2 nguồn thiếu (run bấm tay trên Apify Console, hoặc Apify chưa cập nhật)
         var spend = new SpendSnapshot(Math.Max(localMonth, apifyReported), bucketSpent, lastRun);
         var decision = BudgetPolicy.Decide(bucket, estimateUsd, spend, options.Value, now);
         log.LogInformation("Budget {Bucket}: tháng ${Month:0.000} (DB ${Local:0.000}, Apify ${Apify:0.000}), ước tính ${Est:0.000} → {Result}",

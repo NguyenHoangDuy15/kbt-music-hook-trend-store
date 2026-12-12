@@ -7,6 +7,10 @@ using TrendHub.Domain.Analytics;
 using TrendHub.Infrastructure.Jobs;
 using TrendHub.Infrastructure.Persistence;
 
+// Endpoint: GET /api/analysis/status, /taxonomy, /accuracy; POST /api/analysis/run, /classify?limit=;
+//           PUT|DELETE /api/videos/{id}/label; GET /api/media/frames/{videoId}/{n}.
+// Đọc: core.media_asset, analytics.video_media_feature, video_analysis, video_label. Ghi: analytics.video_label (nhãn tay).
+// Web: components/analysis.tsx (AnalysisSection, HookPanel) trên trang /runs và /videos/$id.
 namespace TrendHub.Api.Endpoints;
 
 /// <summary>
@@ -35,6 +39,7 @@ public static class AnalysisEndpoints
         g.MapGet("/status", async (TrendHubDbContext db, IHookAnalyzer analyzer, CancellationToken ct) =>
         {
             var version = HookTaxonomy.PromptVersion;
+            // GroupBy(_ => 1): gom cả bảng thành 1 nhóm để lấy COUNT + SUM trong cùng 1 câu SQL
             var mp4 = await db.MediaAssets.Where(a => a.Kind == MediaKind.Mp4)
                 .GroupBy(_ => 1).Select(x => new { Count = x.Count(), Bytes = x.Sum(a => a.Bytes) }).FirstOrDefaultAsync(ct);
             var pacing = await db.VideoMediaFeatures.Where(f => f.Pacing != null).GroupBy(f => f.Pacing)
@@ -66,6 +71,7 @@ public static class AnalysisEndpoints
         {
             if (!analyzer.IsReady)
                 return Results.Conflict(new ClassifyRefused($"Chưa gắn AI: {analyzer.NotReadyReason ?? "Analysis:Analyzer = \"none\""}."));
+            // Số video thật sự chạy = min(limit, số đang chờ) → ước tính tiền trả về đúng với việc sẽ làm
             var n = Math.Min(Math.Clamp(limit ?? 5, 1, 300), await PendingFullAsync(db, ct));
             if (n == 0) return Results.Conflict(new ClassifyRefused("Không còn video nào chờ phân loại (đã phân loại hết video có khung hình)."));
             var id = jobs.Enqueue<HookAnalyzeJob>(j => j.RunLimitedAsync(n, CancellationToken.None));
@@ -104,6 +110,7 @@ public static class AnalysisEndpoints
 
         v.MapPut("/{id}/label", async (string id, LabelInput input, TrendHubDbContext db, TimeProvider clock, CancellationToken ct) =>
         {
+            // Người gắn có thể gõ "Question Hook" → slug "question_hook"; chỉ chấp nhận nhãn có trong bộ nhãn
             var hook = HookTaxonomy.Slugify(input.HookTypePrimary);
             var format = HookTaxonomy.Slugify(input.Format);
             if (hook is not null && !HookTaxonomy.IsHook(hook))
@@ -112,6 +119,7 @@ public static class AnalysisEndpoints
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["format"] = [$"Format lạ: {format}"] });
             if (!await db.Videos.AnyAsync(x => x.VideoId == id, ct)) return Results.NotFound();
 
+            // Upsert: chưa có thì thêm, có rồi thì sửa
             var label = await db.VideoLabels.FirstOrDefaultAsync(l => l.VideoId == id, ct);
             if (label is null) db.VideoLabels.Add(label = new VideoLabel { VideoId = id });
             label.HookTypePrimary = hook;

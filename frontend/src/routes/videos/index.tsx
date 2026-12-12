@@ -34,7 +34,14 @@ const SORTS: Record<Sort, string> = {
   recent: 'Mới đăng nhất',
 }
 
+/**
+ * Trang "/videos": video đã chấm điểm của tuần mới nhất. Lọc, sắp xếp, phân trang đều nằm trên URL
+ * (?hashtag=…&pacing=Fast&page=2) → F5, gửi link hay quay lại vẫn giữ đúng chỗ.
+ * Dữ liệu: useVideos → GET /api/videos; useTaxonomy → GET /api/analysis/taxonomy (danh sách kiểu hook để lọc).
+ * Nút "Lấy thêm video" (CollectVideosButton) → GET /api/collect/check + POST /api/collect (tốn tiền Apify).
+ */
 export const Route = createFileRoute('/videos/')({
+  // Đọc tham số URL thành kiểu an toàn: giá trị lạ/sai → bỏ (undefined) thay vì làm hỏng truy vấn
   validateSearch: (s: Record<string, unknown>): Search => ({
     hashtag: typeof s.hashtag === 'string' && s.hashtag ? s.hashtag : undefined,
     musicId: typeof s.musicId === 'string' && s.musicId ? s.musicId : undefined,
@@ -116,6 +123,7 @@ function VideosPage() {
   )
 }
 
+/** Hàng bộ lọc. Ô hashtag chờ 400ms sau phím cuối mới đổi URL (không gọi API mỗi phím). */
 function Filters({ search, setFilter }: { search: Search; setFilter: (p: Partial<Search>) => void }) {
   const [tag, setTag] = useState(search.hashtag ?? '')
   const { data: tax } = useTaxonomy()
@@ -176,6 +184,7 @@ function Filters({ search, setFilter }: { search: Search; setFilter: (p: Partial
   )
 }
 
+/** Bảng video (phân trang ở server). Dòng của video vừa xem được tô vàng để dễ tìm lại. */
 function VideoTable({ page, fetching, highlightId, onPage, onHashtag }: {
   page: S['VideoPage']
   fetching: boolean
@@ -230,6 +239,7 @@ function VideoTable({ page, fetching, highlightId, onPage, onHashtag }: {
   )
 }
 
+/** Biểu đồ phân tán lượt xem (trục log) × tương tác của các video trên trang hiện tại; bấm chấm → mở video. */
 function Scatter({ items }: { items: S['VideoItem'][] }) {
   const navigate = useNavigate()
   const option = useMemo(() => ({

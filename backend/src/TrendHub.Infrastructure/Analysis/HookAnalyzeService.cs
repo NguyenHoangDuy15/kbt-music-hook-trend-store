@@ -7,6 +7,10 @@ using TrendHub.Domain;
 using TrendHub.Domain.Analytics;
 using TrendHub.Infrastructure.Persistence;
 
+// Bước 7b: phân loại hook bằng AI cho các video chưa có kết quả với bộ nhãn (prompt_version) hiện tại.
+// Đọc: analytics.video_media_feature, video_score_weekly, core.video/video_hashtag/sound, khung hình trên S3.
+// Ghi: analytics.video_analysis (tiền từng lần gọi được ClaudeJsonCaller ghi riêng vào raw.llm_call).
+// Gọi từ: HookAnalyzeJob (chuỗi phân tích hằng tuần, POST /api/analysis/run, POST /api/analysis/classify?limit=N).
 namespace TrendHub.Infrastructure.Analysis;
 
 public sealed record HookAnalyzeSummary(
@@ -38,10 +42,12 @@ public sealed class HookAnalyzeService(
             return new HookAnalyzeSummary(analyzer.Name, false, 0, 0, 0, 0, note);
         }
 
+        // 1) Video phân tích SÂU: đã có khung hình + lời nói (top 10% được tải MP4) mà chưa có kết quả Full của prompt hiện tại
         var full = await db.VideoMediaFeatures
             .Where(f => !db.VideoAnalyses.Any(a => a.VideoId == f.VideoId && a.Depth == AnalysisDepth.Full && a.PromptVersion == version))
             .OrderByDescending(f => f.ExtractedAt).Take(Math.Min(limit ?? int.MaxValue, o.AnalyzeMaxPerRun)).ToListAsync(ct);
 
+        // 2) Video phân tích NHẸ (chỉ chữ): video xếp hạng trong tuần mới nhất nhưng không có MP4; bị bỏ khi chạy có limit
         var week = await db.VideoScores.MaxAsync(s => (DateOnly?)s.Week, ct);
         var metaIds = new List<string>();
         var metaLimit = limit is null ? Math.Min(o.MetadataMaxPerRun, o.AnalyzeMaxPerRun - full.Count) : 0;
@@ -67,9 +73,10 @@ public sealed class HookAnalyzeService(
         return summary;
     }
 
-    /// <summary>Phân tích + lưu 1 video. Lưu ngay từng video: AI lỗi giữa chừng không mất kết quả đã có.</summary>
+    /// <summary>Cộng dồn token/tiền của cả lô + lỗi đầu tiên (để hiện lên web).</summary>
     private sealed class Usage { public long Input; public long Output; public decimal Cost; public string? FirstError; }
 
+    /// <summary>Phân tích + lưu 1 video. Lưu ngay từng video: AI lỗi giữa chừng không mất kết quả đã có.</summary>
     private async Task<bool> AnalyzeOneAsync(string videoId, AnalysisDepth depth, VideoMediaFeature? feature, Usage usage, CancellationToken ct)
     {
         try
@@ -81,6 +88,7 @@ public sealed class HookAnalyzeService(
             usage.Cost += r.CostUsd;
             db.VideoAnalyses.Add(new VideoAnalysis
             {
+                // Mọi nhãn AI trả về đều qua HookTaxonomy.Normalize*: sai chính tả / nhãn lạ → slug chuẩn hoặc "other"
                 VideoId = videoId,
                 Depth = depth,
                 Model = analyzer.Model,
@@ -117,6 +125,7 @@ public sealed class HookAnalyzeService(
         }
     }
 
+    /// <summary>Gom dữ kiện gửi AI: caption, hashtag, tên nhạc, lời nói, nhịp cắt và (nếu Full) các khung hình JPEG từ S3.</summary>
     private async Task<HookInput> BuildInputAsync(string videoId, AnalysisDepth depth, VideoMediaFeature? feature, CancellationToken ct)
     {
         var v = await db.Videos.AsNoTracking().FirstAsync(x => x.VideoId == videoId, ct);
@@ -128,7 +137,7 @@ public sealed class HookAnalyzeService(
         if (feature is not null)
         {
             var o = options.Value;
-            var step = o.FrameSeconds / o.FrameCount;
+            var step = o.FrameSeconds / o.FrameCount;   // khung i nằm ở giây i*step (vd 6 khung trong 3 giây → 0; 0,5; 1; ...)
             for (var i = 0; i < feature.FrameKeys.Length; i++)
             {
                 using var file = await store.GetAsync(feature.FrameKeys[i], ct);

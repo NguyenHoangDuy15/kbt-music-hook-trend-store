@@ -8,6 +8,10 @@ import { Empty, ErrorBox, Loading, PageHeader, Section } from '@/components/page
 import { CATEGORICAL, INK, NEUTRAL } from '@/lib/chart-theme'
 import { fmtCompact, fmtInt, fmtScore } from '@/lib/format'
 
+/**
+ * Trang "/dictionary/map" Bản đồ hook. Dữ liệu: useHookMap → GET /api/hooks/map (tọa độ UMAP + cụm HDBSCAN do
+ * analysis/cluster.py tính khi dựng từ điển); useTaxonomy → tên tiếng Việt của kiểu hook. Bấm chấm → mở video.
+ */
 export const Route = createFileRoute('/dictionary/map')({ component: HookMapPage })
 
 /** Tối đa 7 cụm có màu riêng (theo đúng thứ tự bảng màu); cụm thứ 8 trở đi + điểm lạc loài gộp thành "khác" màu xám. */

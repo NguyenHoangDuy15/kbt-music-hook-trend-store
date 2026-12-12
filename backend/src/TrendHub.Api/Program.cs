@@ -7,6 +7,9 @@ using TrendHub.Api.Endpoints;
 using TrendHub.Api.Security;
 using TrendHub.Infrastructure;
 
+// TrendHub.Api: web server HTTP. Phục vụ REST API (/api/*), tài liệu (/openapi, /scalar), dashboard job (/hangfire)
+// và — trong bản Docker — cả web React đã build (wwwroot). Không chạy job: chỉ đẩy job vào hàng đợi cho Worker.
+// Thứ tự middleware quan trọng: forwarded headers → file tĩnh → khóa API → giới hạn tần suất → endpoint.
 var builder = WebApplication.CreateBuilder(args);
 
 // Lúc BUILD, công cụ "GetDocument.Insider" khởi động app (không chạy server, không mở DB) chỉ để đọc danh sách
@@ -26,7 +29,7 @@ builder.Services.AddTrendHubPersistence(builder.Configuration);
 builder.Services.AddTrendHubIngestion(builder.Configuration);
 // Api chỉ là Hangfire CLIENT (đẩy job vào hàng đợi + xem dashboard), KHÔNG chạy job — Worker chạy.
 builder.Services.AddTrendHubHangfire(builder.Configuration);
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi();   // sinh tài liệu OpenAPI 3.1 từ chính code endpoint
 
 // --- Bước 10: chạy trên server ---
 // Khóa API: local Auth:Enabled=false (không cần khóa); server bật bằng biến môi trường Auth__Enabled=true.
@@ -58,7 +61,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 // Mặc định ASP.NET nhận cả số viết dạng chuỗi ("12") → OpenAPI ghi kiểu "number | string" và frontend phải xử lý cả 2.
 // Strict: số chỉ là số → type TypeScript sinh ra gọn, đúng (number).
 builder.Services.ConfigureHttpJsonOptions(o =>
-    o.SerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict);   // sinh tài liệu OpenAPI 3.1 từ chính code endpoint
+    o.SerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict);
 
 var app = builder.Build();
 
@@ -81,6 +84,7 @@ app.MapHangfireDashboard("/hangfire", auth.Enabled
     ? new DashboardOptions { DashboardTitle = "TrendHub jobs", Authorization = [new PassThroughDashboardFilter()] }
     : new DashboardOptions { DashboardTitle = "TrendHub jobs" });
 
+// Mỗi file Endpoints/*.cs đăng ký 1 nhóm đường dẫn
 app.MapHealthEndpoints();
 app.MapCatalogEndpoints();
 app.MapSeedEndpoints();

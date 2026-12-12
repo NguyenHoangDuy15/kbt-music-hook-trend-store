@@ -6,6 +6,8 @@ using TrendHub.Domain;
 using TrendHub.Domain.Core;
 using TrendHub.Infrastructure.Persistence;
 
+// Đọc: analytics.video_score_weekly, core.video_hashtag, core.seed. Ghi: core.seed (nguồn Snowball).
+// Gọi từ: SeedRefreshJob (sau ScoreJob), POST /api/analytics/recompute. Seed mới được VideoCollectPlanner dùng ở tuần sau.
 namespace TrendHub.Infrastructure.Analytics;
 
 public sealed record SnowballSummary(DateOnly Week, int TopVideos, int Added, int Updated, int Deactivated, string[] Tags);

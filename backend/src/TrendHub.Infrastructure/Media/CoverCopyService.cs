@@ -8,6 +8,9 @@ using TrendHub.Domain;
 using TrendHub.Domain.Core;
 using TrendHub.Infrastructure.Persistence;
 
+// Chép ảnh bìa (miễn phí). Đọc: core.video / core.sound có cover_url mà chưa có cover_key.
+// Ghi: S3 covers/video|sound/{id}.jpg, cover_key, core.media_asset (kind Cover, chỉ cho video).
+// Gọi từ: CoverCopyJob (sau VideoCollectJob hằng tuần, hoặc POST /api/media/covers/copy). Ảnh được GET /api/media/covers/{kind}/{id} phục vụ.
 namespace TrendHub.Infrastructure.Media;
 
 public sealed class CoverCopyOptions
@@ -95,6 +98,7 @@ public sealed class CoverCopyService(
         return summary;
     }
 
+    /// <summary>Cập nhật cover_key + media_asset cho mọi ảnh đã chép, một lượt.</summary>
     private async Task SaveAsync(List<Copied> copied, CancellationToken ct)
     {
         if (copied.Count == 0) return;
